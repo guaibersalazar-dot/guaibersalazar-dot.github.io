@@ -27,15 +27,10 @@ export function GoogleDriveSyncBar({
     <div className="px-6 md:px-8 pt-6 print:hidden">
       <div className="max-w-[1516px] mx-auto space-y-3">
         <div className="bg-[#0a0a0b] border border-[#232426] rounded-xl px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div>
             <div className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5e2e3]">
               GOOGLE DRIVE - ARCHIVO KPIS
             </div>
-            {needsAuth && (
-              <p className="text-xs sm:text-sm text-[#9A9DA3]">
-                Inicia sesión con Google para cargar automáticamente las hojas desde tu carpeta.
-              </p>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">

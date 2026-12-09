@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Wrench } from 'lucide-react';
+import { ChevronDown, Wrench } from 'lucide-react';
 import {
   computeProcessStats,
   normalPdf,
@@ -33,6 +33,7 @@ export function TorqueSection({
   const [filterMes, setFilterMes] = useState('ALL');
   const [filterLinea, setFilterLinea] = useState('ALL');
   const [binsMode, setBinsMode] = useState('12');
+  const [isTableOpen, setIsTableOpen] = useState(false);
   const [tooltip, setTooltip] = useState<{
     left: number;
     top: number;
@@ -733,71 +734,92 @@ export function TorqueSection({
 
         {/* Measurements Table */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#232426] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setIsTableOpen((prev) => !prev)}
+            aria-expanded={isTableOpen}
+            className={`w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer ${
+              isTableOpen ? 'border-b border-[#232426]' : ''
+            }`}
+          >
             <h3 className="font-display text-base font-medium text-[#e5e2e3]">
               Mediciones Filtradas
             </h3>
-            <span className="text-xs font-mono text-[#9A9DA3] tabular-nums">
-              {metrics.stats.sortedItems.length} registros
+            <span className="p-1.5 rounded-md border border-[#232426] bg-[#070708] text-[#9A9DA3]">
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  isTableOpen ? 'rotate-180 text-[#bec2ff]' : ''
+                }`}
+              />
             </span>
-          </div>
-          <div className="overflow-x-auto max-h-72">
-            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs sm:text-sm">
-              <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[11px] tracking-wider sticky top-0">
-                <tr>
-                  <th className="px-4 py-3 whitespace-nowrap">#</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Punto de Torque</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Línea</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Mes</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Fecha</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Modelo</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Real (Nm)</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Desv. vs Nominal</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-center">Estado Spec</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {metrics.stats.sortedItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-4 py-6 text-center text-[#9A9DA3]">
-                      Sin mediciones para los filtros seleccionados.
-                    </td>
-                  </tr>
-                ) : (
-                  metrics.stats.sortedItems.map((it, idx) => {
-                    const dev = it.real - spec.nominal;
-                    const out = it.real < spec.lsl || it.real > spec.usl;
-                    return (
-                      <tr key={`${it.punto}-${it.fecha}-${idx}`} className="hover:bg-white/[0.02]">
-                        <td className="px-4 py-2.5 font-mono text-xs text-[#9A9DA3] tabular-nums">{idx + 1}</td>
-                        <td className="px-4 py-2.5 font-medium text-[#e5e2e3] whitespace-nowrap">{it.punto}</td>
-                        <td className="px-4 py-2.5 text-[#c6c5d8] whitespace-nowrap">{it.linea}</td>
-                        <td className="px-4 py-2.5 text-[#9A9DA3] whitespace-nowrap">{it.mes}</td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-[#9A9DA3] whitespace-nowrap tabular-nums">
-                          {it.fecha || '-'}
-                        </td>
-                        <td className="px-4 py-2.5 text-[#e5e2e3] whitespace-nowrap">{it.modelo}</td>
-                        <td className="px-4 py-2.5 text-right font-mono font-bold text-[#e5e2e3] whitespace-nowrap tabular-nums">
-                          {it.real.toFixed(2)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[#c6c5d8] whitespace-nowrap tabular-nums">
-                          {dev >= 0 ? '+' : ''}
-                          {dev.toFixed(2)}
-                        </td>
-                        <td className="px-4 py-2.5 text-center whitespace-nowrap font-mono text-[11px]">
-                          {out ? (
-                            <span className="text-[#fb7185] font-bold">Fuera de Spec</span>
-                          ) : (
-                            <span className="text-[#50d8e9] font-bold">En Spec</span>
-                          )}
+          </button>
+
+          {isTableOpen && (
+            <>
+              <div className="px-5 py-2.5 border-b border-[#232426] bg-[#070708]/50 flex justify-end">
+                <span className="text-xs font-mono text-[#9A9DA3] tabular-nums">
+                  {metrics.stats.sortedItems.length} registros
+                </span>
+              </div>
+              <div className="overflow-x-auto max-h-72">
+                <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs sm:text-sm">
+                  <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[11px] tracking-wider sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3 whitespace-nowrap">#</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Punto de Torque</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Línea</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Mes</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Fecha</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Modelo</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Real (Nm)</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Desv. vs Nominal</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-center">Estado Spec</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {metrics.stats.sortedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-6 text-center text-[#9A9DA3]">
+                          Sin mediciones para los filtros seleccionados.
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : (
+                      metrics.stats.sortedItems.map((it, idx) => {
+                        const dev = it.real - spec.nominal;
+                        const out = it.real < spec.lsl || it.real > spec.usl;
+                        return (
+                          <tr key={`${it.punto}-${it.fecha}-${idx}`} className="hover:bg-white/[0.02]">
+                            <td className="px-4 py-2.5 font-mono text-xs text-[#9A9DA3] tabular-nums">{idx + 1}</td>
+                            <td className="px-4 py-2.5 font-medium text-[#e5e2e3] whitespace-nowrap">{it.punto}</td>
+                            <td className="px-4 py-2.5 text-[#c6c5d8] whitespace-nowrap">{it.linea}</td>
+                            <td className="px-4 py-2.5 text-[#9A9DA3] whitespace-nowrap">{it.mes}</td>
+                            <td className="px-4 py-2.5 font-mono text-xs text-[#9A9DA3] whitespace-nowrap tabular-nums">
+                              {it.fecha || '-'}
+                            </td>
+                            <td className="px-4 py-2.5 text-[#e5e2e3] whitespace-nowrap">{it.modelo}</td>
+                            <td className="px-4 py-2.5 text-right font-mono font-bold text-[#e5e2e3] whitespace-nowrap tabular-nums">
+                              {it.real.toFixed(2)}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono text-[#c6c5d8] whitespace-nowrap tabular-nums">
+                              {dev >= 0 ? '+' : ''}
+                              {dev.toFixed(2)}
+                            </td>
+                            <td className="px-4 py-2.5 text-center whitespace-nowrap font-mono text-[11px]">
+                              {out ? (
+                                <span className="text-[#fb7185] font-bold">Fuera de Spec</span>
+                              ) : (
+                                <span className="text-[#50d8e9] font-bold">En Spec</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
-import { Clock, Filter, Search } from 'lucide-react';
+import { ChevronDown, Clock, Filter, Search } from 'lucide-react';
 import { formatSigned, type Bd1Record } from '../data/kpisData';
 
 interface VarianceSectionProps {
@@ -21,6 +21,7 @@ export function VarianceSection({
   const [filterEstado, setFilterEstado] = useState<'ALL' | 'UNFAVORABLE' | 'FAVORABLE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('absDesc');
+  const [isTableOpen, setIsTableOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
@@ -511,89 +512,110 @@ export function VarianceSection({
 
         {/* Table BD1 */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#232426] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setIsTableOpen((prev) => !prev)}
+            aria-expanded={isTableOpen}
+            className={`w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer ${
+              isTableOpen ? 'border-b border-[#232426]' : ''
+            }`}
+          >
             <h3 className="font-display text-base font-medium text-[#e5e2e3]">
               Detalle de Registros
             </h3>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-[#9A9DA3] absolute left-3 top-2.5" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar línea, modelo o fecha..."
-                className="w-full rounded border border-[#232426] bg-[#070708] pl-9 pr-3 py-2 text-xs text-[#e5e2e3] placeholder:text-[#9A9DA3]/50 focus:border-[#50d8e9] outline-none"
+            <span className="p-1.5 rounded-md border border-[#232426] bg-[#070708] text-[#9A9DA3]">
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  isTableOpen ? 'rotate-180 text-[#50d8e9]' : ''
+                }`}
               />
-            </div>
-          </div>
+            </span>
+          </button>
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs sm:text-sm">
-              <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[11px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3 whitespace-nowrap">Linea</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Mes</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Fecha</th>
-                  <th className="px-4 py-3 whitespace-nowrap">Modelo</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Tiempo Standard (Seg)</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Tiempo Real Promedio (Seg)</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Varianza (Seg)</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-right">Varianza %</th>
-                  <th className="px-4 py-3 whitespace-nowrap text-center">Estado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {filteredRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#9A9DA3]">
-                      No hay registros que coincidan con los filtros seleccionados.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRecords.map((r, idx) => {
-                    const isOver = r.varianzaSeg > 0;
-                    const isUnder = r.varianzaSeg < 0;
-                    const varClass = isOver
-                      ? 'text-[#fb7185] font-bold'
-                      : isUnder
-                        ? 'text-[#50d8e9] font-bold'
-                        : 'text-[#c6c5d8]';
-                    return (
-                      <tr key={`${r.linea}-${r.fecha}-${idx}`} className="hover:bg-white/[0.02] transition-colors">
-                        <td className="px-4 py-3 font-medium text-[#e5e2e3] whitespace-nowrap">{r.linea}</td>
-                        <td className="px-4 py-3 text-[#c6c5d8] whitespace-nowrap">{r.mes}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-[#9A9DA3] whitespace-nowrap tabular-nums">
-                          {r.fecha || '-'}
-                        </td>
-                        <td className="px-4 py-3 text-[#e5e2e3] whitespace-nowrap">{r.modelo}</td>
-                        <td className="px-4 py-3 text-right font-mono text-[#c6c5d8] whitespace-nowrap tabular-nums">
-                          {r.tiempoStandard.toFixed(1)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-[#e5e2e3] font-semibold whitespace-nowrap tabular-nums">
-                          {r.tiempoReal.toFixed(1)}
-                        </td>
-                        <td className={`px-4 py-3 text-right font-mono whitespace-nowrap tabular-nums ${varClass}`}>
-                          {formatSigned(r.varianzaSeg, 1)}
-                        </td>
-                        <td className={`px-4 py-3 text-right font-mono whitespace-nowrap tabular-nums ${varClass}`}>
-                          {formatSigned(r.varianzaPct, 1, '%')}
-                        </td>
-                        <td className="px-4 py-3 text-center whitespace-nowrap font-mono text-[11px]">
-                          {isOver ? (
-                            <span className="text-[#fb7185]">+ Sobretiempo</span>
-                          ) : isUnder ? (
-                            <span className="text-[#50d8e9]">− Ahorro</span>
-                          ) : (
-                            <span className="text-[#9A9DA3]">= Estándar</span>
-                          )}
+          {isTableOpen && (
+            <>
+              <div className="px-5 py-3 border-b border-[#232426] bg-[#070708]/50 flex justify-end">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#9A9DA3] absolute left-3 top-2.5" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar línea, modelo o fecha..."
+                    className="w-full rounded border border-[#232426] bg-[#070708] pl-9 pr-3 py-2 text-xs text-[#e5e2e3] placeholder:text-[#9A9DA3]/50 focus:border-[#50d8e9] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs sm:text-sm">
+                  <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[11px] tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3 whitespace-nowrap">Linea</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Mes</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Fecha</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Modelo</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Tiempo Standard (Seg)</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Tiempo Real Promedio (Seg)</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Varianza (Seg)</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-right">Varianza %</th>
+                      <th className="px-4 py-3 whitespace-nowrap text-center">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {filteredRecords.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#9A9DA3]">
+                          No hay registros que coincidan con los filtros seleccionados.
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : (
+                      filteredRecords.map((r, idx) => {
+                        const isOver = r.varianzaSeg > 0;
+                        const isUnder = r.varianzaSeg < 0;
+                        const varClass = isOver
+                          ? 'text-[#fb7185] font-bold'
+                          : isUnder
+                            ? 'text-[#50d8e9] font-bold'
+                            : 'text-[#c6c5d8]';
+                        return (
+                          <tr key={`${r.linea}-${r.fecha}-${idx}`} className="hover:bg-white/[0.02] transition-colors">
+                            <td className="px-4 py-3 font-medium text-[#e5e2e3] whitespace-nowrap">{r.linea}</td>
+                            <td className="px-4 py-3 text-[#c6c5d8] whitespace-nowrap">{r.mes}</td>
+                            <td className="px-4 py-3 font-mono text-xs text-[#9A9DA3] whitespace-nowrap tabular-nums">
+                              {r.fecha || '-'}
+                            </td>
+                            <td className="px-4 py-3 text-[#e5e2e3] whitespace-nowrap">{r.modelo}</td>
+                            <td className="px-4 py-3 text-right font-mono text-[#c6c5d8] whitespace-nowrap tabular-nums">
+                              {r.tiempoStandard.toFixed(1)}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono text-[#e5e2e3] font-semibold whitespace-nowrap tabular-nums">
+                              {r.tiempoReal.toFixed(1)}
+                            </td>
+                            <td className={`px-4 py-3 text-right font-mono whitespace-nowrap tabular-nums ${varClass}`}>
+                              {formatSigned(r.varianzaSeg, 1)}
+                            </td>
+                            <td className={`px-4 py-3 text-right font-mono whitespace-nowrap tabular-nums ${varClass}`}>
+                              {formatSigned(r.varianzaPct, 1, '%')}
+                            </td>
+                            <td className="px-4 py-3 text-center whitespace-nowrap font-mono text-[11px]">
+                              {isOver ? (
+                                <span className="text-[#fb7185]">+ Sobretiempo</span>
+                              ) : isUnder ? (
+                                <span className="text-[#50d8e9]">− Ahorro</span>
+                              ) : (
+                                <span className="text-[#9A9DA3]">= Estándar</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>

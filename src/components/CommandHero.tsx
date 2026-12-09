@@ -1,4 +1,4 @@
-import { ArrowDownRight, Package } from 'lucide-react';
+import { ArrowDownRight, Motorbike } from 'lucide-react';
 import { formatSigned } from '../data/kpisData';
 
 interface CommandHeroProps {
@@ -66,7 +66,7 @@ export function CommandHero({
               <span className="font-mono text-[11px] uppercase tracking-[0.15em] text-[#9A9DA3]">
                 PRODUCCIÓN TOTAL
               </span>
-              <Package className="w-4 h-4 text-[#9A9DA3] shrink-0" />
+              <Motorbike className="w-5 h-5 text-[#9A9DA3] shrink-0" />
             </div>
             <div>
               <div className="flex items-baseline gap-3">

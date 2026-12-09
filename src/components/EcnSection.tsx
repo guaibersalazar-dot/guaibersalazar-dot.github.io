@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart, { type Plugin } from 'chart.js/auto';
-import { Search, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Search, ShieldCheck } from 'lucide-react';
 import {
   COMPLETION_INSTRUMENTS,
   evaluateEcn,
@@ -33,6 +33,7 @@ export function EcnSection({
     'ALL' | 'A tiempo' | 'Parcial' | 'Retraso'
   >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isTableOpen, setIsTableOpen] = useState(false);
 
   const stackedCanvasRef = useRef<HTMLCanvasElement>(null);
   const instrumentCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -987,90 +988,111 @@ export function EcnSection({
 
         {/* Matriz de Validación Individual de Instrumentos por ECN */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#232426] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setIsTableOpen((prev) => !prev)}
+            aria-expanded={isTableOpen}
+            className={`w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-white/[0.02] transition-colors cursor-pointer ${
+              isTableOpen ? 'border-b border-[#232426]' : ''
+            }`}
+          >
             <h3 className="font-display text-base font-medium text-[#e5e2e3]">
               Validación Individual de Instrumentos por ECN
             </h3>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-[#9A9DA3] absolute left-3 top-2.5" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar ECN, línea o modelo..."
-                className="w-full rounded border border-[#232426] bg-[#070708] pl-9 pr-3 py-2 text-xs text-[#e5e2e3] placeholder:text-[#9A9DA3]/50 focus:border-[#50d8e9] outline-none"
+            <span className="p-1.5 rounded-md border border-[#232426] bg-[#070708] text-[#9A9DA3]">
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  isTableOpen ? 'rotate-180 text-[#50d8e9]' : ''
+                }`}
               />
-            </div>
-          </div>
+            </span>
+          </button>
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
-              <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-3 py-3 whitespace-nowrap">ECN</th>
-                  <th className="px-3 py-3 whitespace-nowrap">Período</th>
-                  <th className="px-3 py-3 whitespace-nowrap">Línea</th>
-                  <th className="px-3 py-3 whitespace-nowrap">Modelo</th>
-                  <th className="px-3 py-3 whitespace-nowrap text-center">Oportuna</th>
-                  <th className="px-3 py-3 whitespace-nowrap text-right">Lead Time</th>
-                  <th className="px-2.5 py-3 text-center">Catálogo Embalaje</th>
-                  <th className="px-2.5 py-3 text-center">HIP Pre-ensamble</th>
-                  <th className="px-2.5 py-3 text-center">HIP Ensamble</th>
-                  <th className="px-2.5 py-3 text-center">SOS Pre-ensamble</th>
-                  <th className="px-2.5 py-3 text-center">SOS Ensamble</th>
-                  <th className="px-2.5 py-3 text-center">Check List Tornillería</th>
-                  <th className="px-2.5 py-3 text-center">Tabla de Torque</th>
-                  <th className="px-2.5 py-3 whitespace-nowrap text-right">Días de Retraso</th>
-                  <th className="px-3 py-3 whitespace-nowrap text-center">Resultado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {filteredEcns.length === 0 ? (
-                  <tr>
-                    <td colSpan={15} className="px-4 py-8 text-center text-sm text-[#9A9DA3]">
-                      No hay registros ECN que coincidan con los filtros seleccionados.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredEcns.map((r) => (
-                    <tr key={r.ecn} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="px-3 py-2.5 font-mono font-bold text-[#e5e2e3] whitespace-nowrap">{r.ecn}</td>
-                      <td className="px-3 py-2.5 text-[#c6c5d8] whitespace-nowrap">{r.periodo}</td>
-                      <td className="px-3 py-2.5 text-[#c6c5d8] whitespace-nowrap">{r.linea}</td>
-                      <td className="px-3 py-2.5 text-[#e5e2e3] whitespace-nowrap">{r.modelo}</td>
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap">{renderBadge(r.oportuna)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#e5e2e3] whitespace-nowrap tabular-nums">
-                        {r.leadTimeDias} d
-                      </td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.catalogo_embalaje)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.hip_pre_ensamble)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.hip_ensamble)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.sos_pre_ensamble)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.sos_ensamble)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.checklist_tornilleria)}</td>
-                      <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.tabla_torque)}</td>
-                      <td
-                        className={`px-2.5 py-2.5 text-right font-mono font-semibold whitespace-nowrap tabular-nums ${
-                          r.diasRetraso > 0 ? 'text-[#fb7185]' : 'text-[#9A9DA3]'
-                        }`}
-                      >
-                        {r.diasRetraso} d
-                      </td>
-                      <td className="px-3 py-2.5 text-center whitespace-nowrap font-mono text-[11px]">
-                        {r.resultado === 'A tiempo' ? (
-                          <span className="text-[#50d8e9] font-bold">Éxito Completo</span>
-                        ) : r.resultado === 'Parcial' ? (
-                          <span className="text-[#fbbf24] font-bold">Éxito Parcial</span>
-                        ) : (
-                          <span className="text-[#fb7185] font-bold">Sin Éxito</span>
-                        )}
-                      </td>
+          {isTableOpen && (
+            <>
+              <div className="px-5 py-3 border-b border-[#232426] bg-[#070708]/50 flex justify-end">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#9A9DA3] absolute left-3 top-2.5" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar ECN, línea o modelo..."
+                    className="w-full rounded border border-[#232426] bg-[#070708] pl-9 pr-3 py-2 text-xs text-[#e5e2e3] placeholder:text-[#9A9DA3]/50 focus:border-[#50d8e9] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+                  <thead className="bg-[#070708] text-[#9A9DA3] font-mono uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="px-3 py-3 whitespace-nowrap">ECN</th>
+                      <th className="px-3 py-3 whitespace-nowrap">Período</th>
+                      <th className="px-3 py-3 whitespace-nowrap">Línea</th>
+                      <th className="px-3 py-3 whitespace-nowrap">Modelo</th>
+                      <th className="px-3 py-3 whitespace-nowrap text-center">Oportuna</th>
+                      <th className="px-3 py-3 whitespace-nowrap text-right">Lead Time</th>
+                      <th className="px-2.5 py-3 text-center">Catálogo Embalaje</th>
+                      <th className="px-2.5 py-3 text-center">HIP Pre-ensamble</th>
+                      <th className="px-2.5 py-3 text-center">HIP Ensamble</th>
+                      <th className="px-2.5 py-3 text-center">SOS Pre-ensamble</th>
+                      <th className="px-2.5 py-3 text-center">SOS Ensamble</th>
+                      <th className="px-2.5 py-3 text-center">Check List Tornillería</th>
+                      <th className="px-2.5 py-3 text-center">Tabla de Torque</th>
+                      <th className="px-2.5 py-3 whitespace-nowrap text-right">Días de Retraso</th>
+                      <th className="px-3 py-3 whitespace-nowrap text-center">Resultado</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {filteredEcns.length === 0 ? (
+                      <tr>
+                        <td colSpan={15} className="px-4 py-8 text-center text-sm text-[#9A9DA3]">
+                          No hay registros ECN que coincidan con los filtros seleccionados.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredEcns.map((r) => (
+                        <tr key={r.ecn} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="px-3 py-2.5 font-mono font-bold text-[#e5e2e3] whitespace-nowrap">{r.ecn}</td>
+                          <td className="px-3 py-2.5 text-[#c6c5d8] whitespace-nowrap">{r.periodo}</td>
+                          <td className="px-3 py-2.5 text-[#c6c5d8] whitespace-nowrap">{r.linea}</td>
+                          <td className="px-3 py-2.5 text-[#e5e2e3] whitespace-nowrap">{r.modelo}</td>
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap">{renderBadge(r.oportuna)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#e5e2e3] whitespace-nowrap tabular-nums">
+                            {r.leadTimeDias} d
+                          </td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.catalogo_embalaje)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.hip_pre_ensamble)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.hip_ensamble)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.sos_pre_ensamble)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.sos_ensamble)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.checklist_tornilleria)}</td>
+                          <td className="px-2.5 py-2.5 text-center">{renderBadge(r.instrumentos.tabla_torque)}</td>
+                          <td
+                            className={`px-2.5 py-2.5 text-right font-mono font-semibold whitespace-nowrap tabular-nums ${
+                              r.diasRetraso > 0 ? 'text-[#fb7185]' : 'text-[#9A9DA3]'
+                            }`}
+                          >
+                            {r.diasRetraso} d
+                          </td>
+                          <td className="px-3 py-2.5 text-center whitespace-nowrap font-mono text-[11px]">
+                            {r.resultado === 'A tiempo' ? (
+                              <span className="text-[#50d8e9] font-bold">Éxito Completo</span>
+                            ) : r.resultado === 'Parcial' ? (
+                              <span className="text-[#fbbf24] font-bold">Éxito Parcial</span>
+                            ) : (
+                              <span className="text-[#fb7185] font-bold">Sin Éxito</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>
