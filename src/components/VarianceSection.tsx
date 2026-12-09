@@ -1,17 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
-import { Clock, Filter, Search, Upload } from 'lucide-react';
-import {
-  formatSigned,
-  normalizeBd1Rows,
-  parseDelimitedText,
-  type Bd1Record,
-} from '../data/kpisData';
+import { Clock, Filter, Search } from 'lucide-react';
+import { formatSigned, type Bd1Record } from '../data/kpisData';
 
 interface VarianceSectionProps {
   records: Bd1Record[];
   sourceLabel: string;
-  onUpdateRecords: (records: Bd1Record[], sourceLabel: string) => void;
   resetVersion: number;
 }
 
@@ -19,7 +13,6 @@ type SortMode = 'absDesc' | 'desc' | 'asc';
 
 export function VarianceSection({
   records,
-  onUpdateRecords,
   resetVersion,
 }: VarianceSectionProps) {
   const [filterLinea, setFilterLinea] = useState('ALL');
@@ -28,9 +21,7 @@ export function VarianceSection({
   const [filterEstado, setFilterEstado] = useState<'ALL' | 'UNFAVORABLE' | 'FAVORABLE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('absDesc');
-  const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
 
@@ -42,7 +33,6 @@ export function VarianceSection({
     setFilterEstado('ALL');
     setSearchQuery('');
     setSortMode('absDesc');
-    setBanner(null);
   }, [resetVersion]);
 
   const lineas = useMemo(() => [...new Set(records.map((r) => r.linea))].sort(), [records]);
@@ -208,24 +198,6 @@ export function VarianceSection({
     };
   }, [divergentSeries]);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const matrix = parseDelimitedText(String(ev.target?.result || ''));
-      const parsed = normalizeBd1Rows(matrix);
-      if (parsed.length === 0) {
-        setBanner({ type: 'error', message: 'El archivo CSV no contiene registros válidos a partir de la Fila 1.' });
-        return;
-      }
-      onUpdateRecords(parsed, `${file.name} (BD1)`);
-      setBanner({ type: 'success', message: `Archivo "${file.name}" cargado: ${parsed.length} registros procesados.` });
-    };
-    reader.readAsText(file, 'UTF-8');
-    e.target.value = '';
-  };
-
   const resetFilters = () => {
     setFilterLinea('ALL');
     setFilterMes('ALL');
@@ -253,41 +225,7 @@ export function VarianceSection({
               </h2>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <input ref={fileInputRef} type="file" accept=".csv,.tsv,.txt" onChange={handleFileChange} className="hidden" />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 rounded text-xs sm:text-sm font-medium bg-[#1a1b1d] hover:bg-[#232426] text-[#e5e2e3] border border-[#232426] transition inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Upload className="w-4 h-4 text-[#50d8e9]" />
-              Cargar CSV
-            </button>
-          </div>
         </div>
-
-        {banner && (
-          <div
-            role="alert"
-            className={`rounded-xl px-4 py-3 border text-xs sm:text-sm flex items-center justify-between gap-3 ${
-              banner.type === 'success'
-                ? 'bg-[#50d8e9]/10 border-[#50d8e9]/30 text-[#50d8e9]'
-                : banner.type === 'error'
-                  ? 'bg-[#fb7185]/10 border-[#fb7185]/30 text-[#ffb4ab]'
-                  : 'bg-[#bec2ff]/10 border-[#bec2ff]/30 text-[#bec2ff]'
-            }`}
-          >
-            <span>{banner.message}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="text-xs font-mono uppercase opacity-80 hover:opacity-100 cursor-pointer"
-            >
-              Cerrar
-            </button>
-          </div>
-        )}
 
         {/* Filters */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5">

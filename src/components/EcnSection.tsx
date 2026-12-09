@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart, { type Plugin } from 'chart.js/auto';
-import { Search, ShieldCheck, Upload } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
 import {
   COMPLETION_INSTRUMENTS,
   evaluateEcn,
-  parseCsvToEcns,
   type EcnRawRecord,
 } from '../data/kpisData';
 
@@ -15,7 +14,6 @@ interface EcnSectionProps {
   leadTimeGoalDays: number;
   onGoalPctChange: (val: number) => void;
   onLeadTimeGoalChange: (val: number) => void;
-  onUpdateEcns: (ecns: EcnRawRecord[], sourceLabel: string) => void;
   resetVersion: number;
 }
 
@@ -26,7 +24,6 @@ export function EcnSection({
   leadTimeGoalDays,
   onGoalPctChange,
   onLeadTimeGoalChange,
-  onUpdateEcns,
   resetVersion,
 }: EcnSectionProps) {
   const [filterPeriodo, setFilterPeriodo] = useState('ALL');
@@ -36,9 +33,7 @@ export function EcnSection({
     'ALL' | 'A tiempo' | 'Parcial' | 'Retraso'
   >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const stackedCanvasRef = useRef<HTMLCanvasElement>(null);
   const instrumentCanvasRef = useRef<HTMLCanvasElement>(null);
   const leadTimeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,7 +49,6 @@ export function EcnSection({
     setFilterModelo('ALL');
     setFilterCumplimiento('ALL');
     setSearchQuery('');
-    setBanner(null);
   }, [resetVersion]);
 
   const periodos = useMemo(() => [...new Set(rawEcns.map((e) => e.periodo))], [rawEcns]);
@@ -91,28 +85,25 @@ export function EcnSection({
         exitoCount: 0,
         total: 0,
         oportunaPct: 0,
-        instrumentosPct: 0,
-        instrumentosCount: 0,
-        avgLead: 0,
-        totalRetraso: 0,
+        parcialPct: 0,
+        parcialCount: 0,
+        sinExitoPct: 0,
+        sinExitoCount: 0,
       };
     }
     const exitoCount = filteredEcns.filter((r) => r.exitoTotal).length;
     const oportunaCount = filteredEcns.filter((r) => r.oportuna).length;
-    const instrumentosCount = filteredEcns.filter((r) =>
-      COMPLETION_INSTRUMENTS.every((inst) => Boolean(r.instrumentos[inst.key]))
-    ).length;
-    const avgLead = filteredEcns.reduce((a, b) => a + b.leadTimeDias, 0) / total;
-    const totalRetraso = filteredEcns.reduce((a, b) => a + b.diasRetraso, 0);
+    const parcialCount = filteredEcns.filter((r) => r.resultado === 'Parcial').length;
+    const sinExitoCount = filteredEcns.filter((r) => r.resultado === 'Retraso').length;
     return {
       exitoPct: (exitoCount / total) * 100,
       exitoCount,
       total,
       oportunaPct: (oportunaCount / total) * 100,
-      instrumentosPct: (instrumentosCount / total) * 100,
-      instrumentosCount,
-      avgLead,
-      totalRetraso,
+      parcialPct: (parcialCount / total) * 100,
+      parcialCount,
+      sinExitoPct: (sinExitoCount / total) * 100,
+      sinExitoCount,
     };
   }, [filteredEcns]);
 
@@ -133,39 +124,240 @@ export function EcnSection({
     }
 
     const labels = Array.from(map.keys());
-    const aTiempoPct = labels.map((k) => {
+    const triples = labels.map((k) => {
       const b = map.get(k)!;
-      return b.total > 0 ? Number(((b.aTiempo / b.total) * 100).toFixed(1)) : 0;
-    });
-    const parcialPct = labels.map((k) => {
-      const b = map.get(k)!;
-      return b.total > 0 ? Number(((b.parcial / b.total) * 100).toFixed(1)) : 0;
-    });
-    const retrasoPct = labels.map((k) => {
-      const b = map.get(k)!;
-      return b.total > 0 ? Number(((b.retraso / b.total) * 100).toFixed(1)) : 0;
+      if (b.total <= 0) return [0, 0, 0] as const;
+      const pA = Math.round((b.aTiempo / b.total) * 100);
+      if (b.parcial === 0 && b.retraso === 0) return [100, 0, 0] as const;
+      if (b.retraso === 0) return [pA, Math.max(0, 100 - pA), 0] as const;
+      if (b.parcial === 0) return [pA, 0, Math.max(0, 100 - pA)] as const;
+      const pP = Math.round((b.parcial / b.total) * 100);
+      return [pA, pP, Math.max(0, 100 - pA - pP)] as const;
     });
 
-    const goalLinePlugin: Plugin = {
-      id: 'goalLinePlugin',
+    const aTiempoPct = triples.map((t) => t[0]);
+    const parcialPct = triples.map((t) => t[1]);
+    const retrasoPct = triples.map((t) => t[2]);
+
+    const segmentNames = ['Éxito Completo', 'Éxito Parcial', 'Sin Éxito'];
+
+    const roundRectPath = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      r: number
+    ) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    };
+
+    const cumplimientoPlugin: Plugin = {
+      id: 'cumplimientoPlugin',
       afterDatasetsDraw(chart) {
-        const { ctx, chartArea, scales } = chart;
+        const { ctx, chartArea, scales, data } = chart;
         if (!chartArea || !scales.y) return;
-        const yPos = scales.y.getPixelForValue(goalPct);
+
+        const yGoal = scales.y.getPixelForValue(goalPct);
+
+        // 1. Inside-segment percentage + label text
+        const meta0 = chart.getDatasetMeta(0);
+        const slotWidth = labels.length > 0 ? chartArea.width / labels.length : chartArea.width;
+
+        data.datasets.forEach((ds, dsIdx) => {
+          const meta = chart.getDatasetMeta(dsIdx);
+          meta.data.forEach((el, idx) => {
+            const val = Number(ds.data[idx] ?? 0);
+            if (!(val > 0)) return;
+            const props = el.getProps(['x', 'y', 'base', 'width'], true);
+            const segHeight = Math.abs(props.base - props.y);
+            const centerX = props.x;
+            const centerY = (props.y + props.base) / 2;
+
+            if (segHeight < 18 || props.width < 34) return;
+
+            ctx.save();
+            ctx.fillStyle = '#091014';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (segHeight >= 46 && props.width >= 82) {
+              const pctFontSize = props.width >= 120 ? 22 : 17;
+              ctx.font = `700 ${pctFontSize}px Manrope, DM Sans, sans-serif`;
+              ctx.fillText(`${val}%`, centerX, centerY - 9);
+
+              ctx.font = '600 11px DM Sans, sans-serif';
+              ctx.fillStyle = 'rgba(9, 16, 20, 0.88)';
+              ctx.fillText(segmentNames[dsIdx] ?? '', centerX, centerY + 12);
+            } else {
+              ctx.font = '700 12px Manrope, DM Sans, sans-serif';
+              ctx.fillText(`${val}%`, centerX, centerY);
+            }
+            ctx.restore();
+          });
+        });
+
+        // 2. Dashed Meta line across chart + left Y-axis tick (when non-multiple of 10) + right pill
         ctx.save();
+        if (goalPct % 10 !== 0) {
+          ctx.fillStyle = '#e5e2e3';
+          ctx.font = '600 11px JetBrains Mono, monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${goalPct}%`, chartArea.left - 8, yGoal);
+        }
+
         ctx.beginPath();
         ctx.setLineDash([6, 5]);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#e5e2e3';
-        ctx.moveTo(chartArea.left, yPos);
-        ctx.lineTo(chartArea.right, yPos);
+        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = 'rgba(229, 226, 227, 0.9)';
+        ctx.moveTo(chartArea.left, yGoal);
+        ctx.lineTo(chartArea.right + 16, yGoal);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Meta pill badge on right edge
+        const metaText = `Meta: ${goalPct}%`;
+        ctx.font = '600 11px JetBrains Mono, monospace';
+        const pillW = ctx.measureText(metaText).width + 18;
+        const pillH = 24;
+        const pillX = chartArea.right + 14;
+        const pillY = yGoal - pillH / 2;
+
+        roundRectPath(ctx, pillX, pillY, pillW, pillH, 6);
+        ctx.fillStyle = '#1b1d22';
+        ctx.fill();
+        ctx.strokeStyle = '#383c47';
+        ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.fillStyle = '#e5e2e3';
-        ctx.font = '600 11px JetBrains Mono, monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(`Meta: ${goalPct}%`, chartArea.right - 6, yPos - 6);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(metaText, pillX + pillW / 2, yGoal);
         ctx.restore();
+
+        // 3. Brecha bracket + callout card beside each bar
+        meta0.data.forEach((barEl, idx) => {
+          const successVal = Number(aTiempoPct[idx] ?? 0);
+          const diff = successVal - goalPct;
+          const barProps = barEl.getProps(['x', 'y', 'width'], true);
+          const barRight = barProps.x + barProps.width / 2;
+          const ySuccess = scales.y.getPixelForValue(successVal);
+
+          // Check available horizontal space to avoid colliding with next bar or Meta pill
+          const nextBar = meta0.data[idx + 1];
+          const nextBarLeft = nextBar
+            ? nextBar.getProps(['x', 'width'], true).x - nextBar.getProps(['x', 'width'], true).width / 2
+            : chartArea.right + 10;
+          const availableSpace = nextBarLeft - barRight;
+
+          if (availableSpace < 64) return;
+
+          ctx.save();
+          if (diff < 0) {
+            const bracketX = barRight + 8;
+            const topY = Math.min(yGoal, ySuccess) + 2;
+            const botY = Math.max(yGoal, ySuccess) - 2;
+            const span = Math.abs(botY - topY);
+
+            if (span >= 12) {
+              // Draw vertical bracket [
+              ctx.strokeStyle = '#c6c5d8';
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.moveTo(bracketX - 4, topY);
+              ctx.lineTo(bracketX + 2, topY);
+              ctx.lineTo(bracketX + 2, botY);
+              ctx.lineTo(bracketX - 4, botY);
+              ctx.stroke();
+            }
+
+            const midY = (topY + botY) / 2;
+            const boxX = bracketX + 10;
+            const compact = availableSpace < 135 || slotWidth < 180;
+            const titleText = 'Brecha:';
+            const valueText = `↓ ${diff}% vs Meta`;
+
+            ctx.font = compact
+              ? '600 10px JetBrains Mono, monospace'
+              : '600 11px JetBrains Mono, monospace';
+            const valWidth = ctx.measureText(valueText).width;
+            ctx.font = compact
+              ? '500 10px DM Sans, sans-serif'
+              : '500 11px DM Sans, sans-serif';
+            const titleWidth = ctx.measureText(titleText).width;
+
+            const boxW = Math.min(Math.max(valWidth, titleWidth) + 20, availableSpace - 18);
+            const boxH = compact ? 38 : 44;
+            const boxY = Math.max(chartArea.top + 4, Math.min(midY - boxH / 2, chartArea.bottom - boxH - 4));
+
+            // Small horizontal connector tick from bracket to callout
+            if (span >= 12) {
+              ctx.strokeStyle = '#6c707d';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(bracketX + 2, boxY + boxH / 2);
+              ctx.lineTo(boxX, boxY + boxH / 2);
+              ctx.stroke();
+            }
+
+            roundRectPath(ctx, boxX, boxY, boxW, boxH, 6);
+            ctx.fillStyle = 'rgba(22, 24, 30, 0.94)';
+            ctx.fill();
+            ctx.strokeStyle = '#323642';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#9A9DA3';
+            ctx.font = compact
+              ? '500 10px DM Sans, sans-serif'
+              : '500 11px DM Sans, sans-serif';
+            ctx.fillText(titleText, boxX + 10, boxY + (compact ? 12 : 14));
+
+            ctx.fillStyle = '#fb7185';
+            ctx.font = compact
+              ? '600 10px JetBrains Mono, monospace'
+              : '600 11px JetBrains Mono, monospace';
+            ctx.fillText(valueText, boxX + 10, boxY + (compact ? 26 : 30));
+          } else {
+            const boxX = barRight + 10;
+            const boxW = Math.min(108, availableSpace - 14);
+            const boxH = 38;
+            const boxY = Math.max(chartArea.top + 4, ySuccess - boxH / 2);
+
+            roundRectPath(ctx, boxX, boxY, boxW, boxH, 6);
+            ctx.fillStyle = 'rgba(22, 24, 30, 0.94)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#9A9DA3';
+            ctx.font = '500 10px DM Sans, sans-serif';
+            ctx.fillText('Meta:', boxX + 10, boxY + 12);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = '600 11px JetBrains Mono, monospace';
+            ctx.fillText(`✓ +${diff}%`, boxX + 10, boxY + 26);
+          }
+          ctx.restore();
+        });
       },
     };
 
@@ -177,36 +369,59 @@ export function EcnSection({
           {
             label: 'Éxito Completo (%)',
             data: aTiempoPct,
-            backgroundColor: 'rgba(80, 216, 233, 0.85)',
-            borderColor: '#50d8e9',
-            borderWidth: 1,
+            backgroundColor: '#33bdd2',
+            borderColor: '#0c0d10',
+            borderWidth: 1.5,
+            borderRadius: (ctx) =>
+              parcialPct[ctx.dataIndex] === 0 && retrasoPct[ctx.dataIndex] === 0
+                ? { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 }
+                : 0,
             stack: 'periodoStack',
+            barPercentage: 0.44,
+            categoryPercentage: 0.72,
+            maxBarThickness: 190,
           },
           {
             label: 'Éxito Parcial (%)',
             data: parcialPct,
-            backgroundColor: 'rgba(251, 191, 36, 0.85)',
-            borderColor: '#fbbf24',
-            borderWidth: 1,
+            backgroundColor: '#f4b412',
+            borderColor: '#0c0d10',
+            borderWidth: 1.5,
+            borderRadius: (ctx) =>
+              retrasoPct[ctx.dataIndex] === 0
+                ? { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 }
+                : 0,
             stack: 'periodoStack',
+            barPercentage: 0.44,
+            categoryPercentage: 0.72,
+            maxBarThickness: 190,
           },
           {
             label: 'Sin Éxito (%)',
             data: retrasoPct,
-            backgroundColor: 'rgba(251, 113, 133, 0.8)',
-            borderColor: '#fb7185',
-            borderWidth: 1,
+            backgroundColor: '#fb4b6a',
+            borderColor: '#0c0d10',
+            borderWidth: 1.5,
+            borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
             stack: 'periodoStack',
+            barPercentage: 0.44,
+            categoryPercentage: 0.72,
+            maxBarThickness: 190,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: {
+          padding: {
+            top: 14,
+            right: 132,
+          },
+        },
         plugins: {
           legend: {
-            position: 'top',
-            labels: { color: '#c6c5d8', font: { family: 'DM Sans, sans-serif', size: 12 } },
+            display: false,
           },
           tooltip: {
             backgroundColor: '#0d0e0f',
@@ -216,8 +431,13 @@ export function EcnSection({
               afterBody: (items) => {
                 const idx = items[0]?.dataIndex ?? 0;
                 const b = map.get(labels[idx]);
+                const succ = aTiempoPct[idx] ?? 0;
+                const gap = succ - goalPct;
                 return b
-                  ? [`Éxito Completo: ${b.aTiempo} · Éxito Parcial: ${b.parcial} · Sin Éxito: ${b.retraso} (de ${b.total})`]
+                  ? [
+                      `Éxito Completo: ${b.aTiempo} · Éxito Parcial: ${b.parcial} · Sin Éxito: ${b.retraso} (de ${b.total})`,
+                      `Brecha vs Meta (${goalPct}%): ${gap >= 0 ? `+${gap}%` : `${gap}%`}`,
+                    ]
                   : [];
               },
             },
@@ -227,14 +447,19 @@ export function EcnSection({
           x: {
             stacked: true,
             grid: { display: false },
-            ticks: { color: '#9A9DA3', font: { family: 'JetBrains Mono, monospace', size: 11 } },
+            ticks: {
+              color: '#c6c5d8',
+              font: { family: 'JetBrains Mono, monospace', size: 12 },
+              padding: 8,
+            },
           },
           y: {
             stacked: true,
             min: 0,
             max: 100,
-            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+            grid: { color: 'rgba(255, 255, 255, 0.06)' },
             ticks: {
+              stepSize: 10,
               color: '#9A9DA3',
               font: { family: 'JetBrains Mono, monospace', size: 11 },
               callback: (v) => `${v}%`,
@@ -248,7 +473,7 @@ export function EcnSection({
           },
         },
       },
-      plugins: [goalLinePlugin],
+      plugins: [cumplimientoPlugin],
     });
 
     return () => {
@@ -464,23 +689,6 @@ export function EcnSection({
     };
   }, [filteredEcns, leadTimeGoalDays]);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const parsed = parseCsvToEcns(String(ev.target?.result || ''));
-      if (parsed.length === 0) {
-        setBanner({ type: 'error', message: 'El CSV no contiene filas válidas de ECN.' });
-        return;
-      }
-      onUpdateEcns(parsed, file.name);
-      setBanner({ type: 'success', message: `Cargados ${parsed.length} registros ECN desde "${file.name}".` });
-    };
-    reader.readAsText(file, 'UTF-8');
-    e.target.value = '';
-  };
-
   const resetFilters = () => {
     setFilterPeriodo('ALL');
     setFilterLinea('ALL');
@@ -511,41 +719,7 @@ export function EcnSection({
               </h2>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <input ref={fileInputRef} type="file" accept=".csv,.tsv,.txt" onChange={handleFileChange} className="hidden" />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 rounded text-xs sm:text-sm font-medium bg-[#1a1b1d] hover:bg-[#232426] text-[#e5e2e3] border border-[#232426] transition inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Upload className="w-4 h-4 text-[#50d8e9]" />
-              Cargar CSV ECN
-            </button>
-          </div>
         </div>
-
-        {banner && (
-          <div
-            role="alert"
-            className={`rounded-xl px-4 py-3 border text-xs sm:text-sm flex items-center justify-between gap-3 ${
-              banner.type === 'success'
-                ? 'bg-[#50d8e9]/10 border-[#50d8e9]/30 text-[#50d8e9]'
-                : banner.type === 'error'
-                  ? 'bg-[#fb7185]/10 border-[#fb7185]/30 text-[#ffb4ab]'
-                  : 'bg-[#bec2ff]/10 border-[#bec2ff]/30 text-[#bec2ff]'
-            }`}
-          >
-            <span>{banner.message}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="text-xs font-mono uppercase opacity-80 hover:opacity-100 cursor-pointer"
-            >
-              Cerrar
-            </button>
-          </div>
-        )}
 
         {/* Control de Metas y Filtros */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5 space-y-4">
@@ -711,59 +885,64 @@ export function EcnSection({
 
           <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5">
             <div className="flex items-center justify-between text-xs font-mono">
-              <span className="uppercase tracking-wider text-[#9A9DA3]">Instrumentos</span>
-              <span className="text-[#bec2ff]">7/7 Completos</span>
+              <span className="uppercase tracking-wider text-[#9A9DA3]">ÉXITO PARCIAL</span>
+              <span className="text-[#fbbf24]">Parcial</span>
             </div>
             <div className="mt-2.5 flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-3xl font-bold text-[#e5e2e3]">{kpis.instrumentosPct.toFixed(1)}%</span>
+              <span className="text-3xl font-bold text-[#e5e2e3]">{kpis.parcialPct.toFixed(1)}%</span>
               <span className="text-xs text-[#9A9DA3]">
-                ({kpis.instrumentosCount}/{kpis.total})
+                ({kpis.parcialCount}/{kpis.total})
               </span>
             </div>
-            <p className="text-xs text-[#9A9DA3] mt-1.5">Todos los instrumentos del modelo validados</p>
+            <p className="text-xs text-[#9A9DA3] mt-1.5">ECNs con cumplimiento parcial (&gt;50% de instrumentos)</p>
           </div>
 
           <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5">
             <div className="flex items-center justify-between text-xs font-mono">
-              <span className="uppercase tracking-wider text-[#9A9DA3]">Lead Time / Días Retraso</span>
-              <span className="text-[#fb7185] tabular-nums">
-                {Number(kpis.totalRetraso.toFixed(1))} d retraso
+              <span className="uppercase tracking-wider text-[#9A9DA3]">SIN ÉXITO</span>
+              <span className="text-[#fb7185]">Sin Éxito</span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2 font-mono tabular-nums">
+              <span className="text-3xl font-bold text-[#e5e2e3]">{kpis.sinExitoPct.toFixed(1)}%</span>
+              <span className="text-xs text-[#9A9DA3]">
+                ({kpis.sinExitoCount}/{kpis.total})
               </span>
             </div>
-            <div className="mt-2.5 font-mono text-3xl font-bold text-[#e5e2e3] tabular-nums">
-              {kpis.avgLead.toFixed(1)} d
-            </div>
-            <p className="text-xs text-[#9A9DA3] mt-1.5">Promedio de culminación de las actividades</p>
+            <p className="text-xs text-[#9A9DA3] mt-1.5">ECNs con cumplimiento insuficiente (≤50% de instrumentos)</p>
           </div>
         </div>
 
         {/* Gráfica 1 */}
-        <div className="bg-[#070708] rounded-xl border border-[#232426] p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-white/[0.05]">
+        <div className="bg-[#0b0c0f] rounded-xl border border-[#232426] p-5 sm:p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-white/[0.06]">
             <div>
-              <h3 className="font-display text-base sm:text-lg font-medium text-[#e5e2e3]">
-                Cumplimiento De Éxito Por Periodo
+              <h3 className="font-display text-lg sm:text-xl font-semibold text-[#e5e2e3]">
+                Cumplimiento de Éxito por Periodo
               </h3>
-              <p className="text-xs text-[#9A9DA3] mt-0.5">
-                Distribución de ECNs por período: Éxito Completo, Éxito Parcial y Sin Éxito.
+              <p className="text-xs sm:text-sm text-[#9A9DA3] mt-0.5">
+                Distribución de ECNs por período y brecha respecto a la meta del {goalPct}%
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
-              <span className="inline-flex items-center gap-1.5 text-[#50d8e9]">
-                <span className="w-2.5 h-2.5 bg-[#50d8e9] inline-block" />
+            <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[#c6c5d8]">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#33bdd2] inline-block" />
                 Éxito Completo (%)
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#fbbf24]">
-                <span className="w-2.5 h-2.5 bg-[#fbbf24] inline-block" />
+              <span className="inline-flex items-center gap-1.5 text-[#c6c5d8]">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#f4b412] inline-block" />
                 Éxito Parcial (%)
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#fb7185]">
-                <span className="w-2.5 h-2.5 bg-[#fb7185] inline-block" />
+              <span className="inline-flex items-center gap-1.5 text-[#c6c5d8]">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#fb4b6a] inline-block" />
                 Sin Éxito (%)
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#e5e2e3]">
+                <span className="w-4 border-t-2 border-dashed border-[#e5e2e3] inline-block" />
+                Meta: {goalPct}%
               </span>
             </div>
           </div>
-          <div className="relative h-[340px] sm:h-[380px] w-full mt-4">
+          <div className="relative h-[380px] sm:h-[420px] w-full mt-4">
             <canvas ref={stackedCanvasRef} />
           </div>
         </div>

@@ -19,6 +19,7 @@ interface CommandHeroProps {
   torqueSummary: {
     pointName: string;
     mean: number;
+    nominal: number;
     oosPct: number;
     count: number;
   };
@@ -35,6 +36,12 @@ export function CommandHero({
     onJump(id);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  const hasTorqueNominal = torqueSummary.count > 0 && torqueSummary.nominal !== 0;
+  const torqueVariationPct = hasTorqueNominal
+    ? Math.abs((torqueSummary.mean - torqueSummary.nominal) / torqueSummary.nominal) * 100
+    : 0;
+  const isTorqueWithin4Pct = torqueVariationPct <= 4;
 
   return (
     <section id="resumen" className="px-6 md:px-8 relative pt-16 md:pt-24 pb-16">
@@ -137,12 +144,25 @@ export function CommandHero({
               <ArrowDownRight className="w-4 h-4 text-[#9A9DA3] group-hover:text-[#bec2ff] transition-colors shrink-0" />
             </div>
             <div>
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-xs font-mono text-[#9A9DA3]">Media (X̄)</span>
-                <span className="font-mono text-3xl font-bold text-[#50d8e9] tabular-nums">
-                  {torqueSummary.count > 0 ? torqueSummary.mean.toFixed(2) : '0.00'}
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xs font-mono text-[#9A9DA3]">Media (X̄)</span>
+                  <span
+                    className={`font-mono text-3xl font-bold tabular-nums ${
+                      torqueSummary.count === 0
+                        ? 'text-[#e5e2e3]'
+                        : isTorqueWithin4Pct
+                          ? 'text-[#22c55e]'
+                          : 'text-[#ef4444]'
+                    }`}
+                  >
+                    {torqueSummary.count > 0 ? torqueSummary.mean.toFixed(2) : '0.00'}
+                  </span>
+                  <span className="font-mono text-sm text-[#9A9DA3]">Nm</span>
+                </div>
+                <span className="font-mono text-sm text-[#9A9DA3] tabular-nums">
+                  Nominal: {torqueSummary.count > 0 ? torqueSummary.nominal.toFixed(2) : '0.00'} Nm
                 </span>
-                <span className="font-mono text-sm text-[#9A9DA3]">Nm</span>
               </div>
               <div className="mt-3 pt-3 border-t border-white/[0.05] flex items-center justify-between text-xs text-[#9A9DA3] font-mono tabular-nums">
                 <span>{torqueSummary.count} mediciones</span>

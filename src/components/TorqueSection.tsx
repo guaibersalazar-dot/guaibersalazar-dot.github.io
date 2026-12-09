@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Upload, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Wrench } from 'lucide-react';
 import {
   computeProcessStats,
   normalPdf,
-  parseTorqueCsv,
   type TorqueRow,
 } from '../data/kpisData';
 
@@ -12,7 +11,6 @@ interface TorqueSectionProps {
   sourceLabel: string;
   selectedPoint: string;
   onSelectPoint: (point: string) => void;
-  onUpdateRows: (rows: TorqueRow[], sourceLabel: string) => void;
   resetVersion: number;
 }
 
@@ -29,14 +27,12 @@ export function TorqueSection({
   sourceLabel,
   selectedPoint,
   onSelectPoint,
-  onUpdateRows,
   resetVersion,
 }: TorqueSectionProps) {
   const [filterModelo, setFilterModelo] = useState('ALL');
   const [filterMes, setFilterMes] = useState('ALL');
   const [filterLinea, setFilterLinea] = useState('ALL');
   const [binsMode, setBinsMode] = useState('12');
-  const [banner, setBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [tooltip, setTooltip] = useState<{
     left: number;
     top: number;
@@ -47,7 +43,6 @@ export function TorqueSection({
     measures: number[];
   } | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -56,7 +51,6 @@ export function TorqueSection({
     setFilterMes('ALL');
     setFilterLinea('ALL');
     setBinsMode('12');
-    setBanner(null);
   }, [resetVersion]);
   const geometryRef = useRef<{
     bars: BarGeometry[];
@@ -393,29 +387,6 @@ export function TorqueSection({
     });
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const parsed = parseTorqueCsv(String(ev.target?.result || ''));
-      if (parsed.length === 0) {
-        setBanner({
-          type: 'error',
-          message: 'No se encontraron filas válidas en el CSV. Verifica el orden de columnas y el valor numérico en NOMINAL ( REAL ).',
-        });
-        return;
-      }
-      setFilterModelo('ALL');
-      setFilterMes('ALL');
-      setFilterLinea('ALL');
-      onUpdateRows(parsed, `CSV "${file.name}" (${parsed.length} filas)`);
-      setBanner({ type: 'success', message: `Archivo "${file.name}" cargado con ${parsed.length} registros.` });
-    };
-    reader.readAsText(file, 'UTF-8');
-    e.target.value = '';
-  };
-
   // Diagnostics computation
   const bias = metrics.stats.mean - spec.nominal;
   const halfTol = Math.max((spec.usl - spec.lsl) / 2, 0.001);
@@ -444,39 +415,7 @@ export function TorqueSection({
               </h2>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <input ref={fileInputRef} type="file" accept=".csv,.tsv,.txt" onChange={handleFileChange} className="hidden" />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 rounded text-xs sm:text-sm font-medium bg-[#1a1b1d] hover:bg-[#232426] text-[#e5e2e3] border border-[#232426] transition inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Upload className="w-4 h-4 text-[#bec2ff]" />
-              Cargar CSV
-            </button>
-          </div>
         </div>
-
-        {banner && (
-          <div
-            role="alert"
-            className={`rounded-xl px-4 py-3 border text-xs sm:text-sm flex items-center justify-between gap-3 ${
-              banner.type === 'success'
-                ? 'bg-[#50d8e9]/10 border-[#50d8e9]/30 text-[#50d8e9]'
-                : 'bg-[#fb7185]/10 border-[#fb7185]/30 text-[#ffb4ab]'
-            }`}
-          >
-            <span>{banner.message}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              className="text-xs font-mono uppercase opacity-80 hover:opacity-100 cursor-pointer"
-            >
-              Cerrar
-            </button>
-          </div>
-        )}
 
         {/* Specification Parameters */}
         <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5 sm:p-6 space-y-4">

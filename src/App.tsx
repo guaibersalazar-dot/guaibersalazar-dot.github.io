@@ -126,13 +126,22 @@ export default function App() {
     const ptRows = torqueRows.filter((r) => !selectedTorquePoint || r.punto === selectedTorquePoint);
     const stats = computeProcessStats(ptRows);
     const ref = ptRows.find((r) => r.lsl !== null && r.usl !== null);
+    const nomRow = ptRows.find((r) => r.nominal !== null);
     const lsl = ref?.lsl ?? 0;
     const usl = ref?.usl ?? 10;
+    const nominal =
+      nomRow?.nominal ??
+      (ref && ref.lsl !== null && ref.usl !== null
+        ? (ref.lsl + ref.usl) / 2
+        : ptRows.length > 0
+          ? (stats.min + stats.max) / 2
+          : 0);
     const oos = ptRows.filter((r) => r.real < lsl || r.real > usl).length;
     const oosPct = ptRows.length > 0 ? (oos / ptRows.length) * 100 : 0;
     return {
       pointName: selectedTorquePoint || 'Torque',
       mean: stats.mean,
+      nominal,
       oosPct,
       count: ptRows.length,
     };
@@ -333,17 +342,6 @@ export default function App() {
         <VarianceSection
           records={bd1Records}
           sourceLabel={bd1Source}
-          onUpdateRecords={(recs, label) => {
-            setBd1Records(recs);
-            setBd1Source(label);
-            if (!isStandaloneFile) {
-              const payload = { sourceLabel: label, rows: recs };
-              saveCachedModule('bd1', payload);
-              void saveModuleSnapshotToFirestore('bd1', payload).catch((err) => {
-                console.error('Error al guardar BD1 en Firestore:', err);
-              });
-            }
-          }}
           resetVersion={resetVersion}
         />
 
@@ -354,17 +352,6 @@ export default function App() {
           leadTimeGoalDays={ecnLeadTimeGoal}
           onGoalPctChange={setEcnGoalPct}
           onLeadTimeGoalChange={setEcnLeadTimeGoal}
-          onUpdateEcns={(ecns, label) => {
-            setRawEcns(ecns);
-            setEcnSource(label);
-            if (!isStandaloneFile) {
-              const payload = { sourceLabel: label, rows: ecns };
-              saveCachedModule('bd3', payload);
-              void saveModuleSnapshotToFirestore('bd3', payload).catch((err) => {
-                console.error('Error al guardar BD3 en Firestore:', err);
-              });
-            }
-          }}
           resetVersion={resetVersion}
         />
 
@@ -373,19 +360,6 @@ export default function App() {
           sourceLabel={torqueSource}
           selectedPoint={selectedTorquePoint}
           onSelectPoint={setSelectedTorquePoint}
-          onUpdateRows={(newRows, label) => {
-            setTorqueRows(newRows);
-            setTorqueSource(label);
-            const firstPt = newRows[0]?.punto;
-            if (firstPt) setSelectedTorquePoint(firstPt);
-            if (!isStandaloneFile) {
-              const payload = { sourceLabel: label, rows: newRows };
-              saveCachedModule('bd2', payload);
-              void saveModuleSnapshotToFirestore('bd2', payload).catch((err) => {
-                console.error('Error al guardar BD2 en Firestore:', err);
-              });
-            }
-          }}
           resetVersion={resetVersion}
         />
 
