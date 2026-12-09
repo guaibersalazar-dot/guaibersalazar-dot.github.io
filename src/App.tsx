@@ -6,7 +6,7 @@ import { Navbar } from './components/Navbar';
 import { TechnicalFooter } from './components/TechnicalFooter';
 import { TorqueSection } from './components/TorqueSection';
 import { VarianceSection } from './components/VarianceSection';
-import { downloadStandaloneHtml, IS_STANDALONE_BUNDLE } from './utils/exportHtml';
+import { IS_STANDALONE_BUNDLE } from './utils/exportHtml';
 import {
   clearAccessToken,
   getAccessToken,
@@ -111,7 +111,6 @@ export default function App() {
   const [isSyncingDrive, setIsSyncingDrive] = useState<boolean>(false);
   const [driveUserEmail, setDriveUserEmail] = useState<string | null>(null);
   const [driveError, setDriveError] = useState<string | null>(null);
-  const [driveLastInfo, setDriveLastInfo] = useState<string | null>(null);
 
   const syncFromGoogleDrive = useCallback(async (accessToken: string) => {
     setIsSyncingDrive(true);
@@ -132,9 +131,6 @@ export default function App() {
         setRawEcns(loaded.bd3);
         setEcnSource('Google Sheets · KPIS (BD3)');
       }
-      setDriveLastInfo(
-        `Sincronizado "${loaded.spreadsheetTitle}": BD1 (${loaded.bd1.length} reg.) · BD2 (${loaded.bd2.length} med.) · BD3 (${loaded.bd3.length} ECNs)`
-      );
     } catch (err) {
       if (err instanceof GoogleWorkspaceAuthError) {
         clearAccessToken();
@@ -196,30 +192,7 @@ export default function App() {
     await logout();
     setDriveUserEmail(null);
     setNeedsAuth(true);
-    setDriveLastInfo(null);
     setDriveError(null);
-  }, []);
-
-  const handleRestoreAll = useCallback(() => {
-    setEcnGoalPct(95);
-    setEcnLeadTimeGoal(5);
-    setResetVersion((v) => v + 1);
-    const token = !isStandaloneFile ? getAccessToken() : null;
-    if (token) {
-      void syncFromGoogleDrive(token);
-      return;
-    }
-    setBd1Records(getInitialBd1Records());
-    setBd1Source('Datos de Muestra (BD1)');
-    setRawEcns(SAMPLE_ECNS.map((x) => ({ ...x, instrumentos: { ...x.instrumentos } })));
-    setEcnSource('Datos Base ECN');
-    setTorqueRows(SAMPLE_TORQUE_DATA.map((d) => ({ ...d })));
-    setTorqueSource('Muestra precargada (9 col. · Nm)');
-    setSelectedTorquePoint('Eje Delantero');
-  }, [isStandaloneFile, syncFromGoogleDrive]);
-
-  const handleExportHtml = useCallback(() => {
-    downloadStandaloneHtml();
   }, []);
 
   return (
@@ -227,9 +200,6 @@ export default function App() {
       <Navbar
         activeSection={activeSection}
         onNavigate={setActiveSection}
-        onExportHtml={handleExportHtml}
-        onRestoreAll={handleRestoreAll}
-        isStandaloneFile={isStandaloneFile}
       />
 
       <main className="max-w-[1728px] mx-auto">
@@ -240,7 +210,6 @@ export default function App() {
             isSyncing={isSyncingDrive}
             userEmail={driveUserEmail}
             errorMessage={driveError}
-            lastLoadedInfo={driveLastInfo}
             onLogin={() => void handleGoogleLogin()}
             onSync={() => void handleDriveSync()}
             onLogout={() => void handleGoogleLogout()}

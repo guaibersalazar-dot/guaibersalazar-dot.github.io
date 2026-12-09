@@ -6,7 +6,6 @@ interface GoogleDriveSyncBarProps {
   isSyncing: boolean;
   userEmail: string | null;
   errorMessage: string | null;
-  lastLoadedInfo: string | null;
   onLogin: () => void;
   onSync: () => void;
   onLogout: () => void;
@@ -19,7 +18,6 @@ export function GoogleDriveSyncBar({
   isSyncing,
   userEmail,
   errorMessage,
-  lastLoadedInfo,
   onLogin,
   onSync,
   onLogout,
@@ -33,12 +31,11 @@ export function GoogleDriveSyncBar({
             <div className="font-mono text-xs uppercase tracking-[0.14em] text-[#e5e2e3]">
               GOOGLE DRIVE - ARCHIVO KPIS
             </div>
-            <p className="text-xs sm:text-sm text-[#9A9DA3]">
-              {needsAuth
-                ? 'Inicia sesión con Google para cargar automáticamente las hojas desde tu carpeta.'
-                : lastLoadedInfo ||
-                  `Conectado${userEmail ? ` como ${userEmail}` : ''}. Datos sincronizados desde Google Sheets.`}
-            </p>
+            {needsAuth && (
+              <p className="text-xs sm:text-sm text-[#9A9DA3]">
+                Inicia sesión con Google para cargar automáticamente las hojas desde tu carpeta.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
