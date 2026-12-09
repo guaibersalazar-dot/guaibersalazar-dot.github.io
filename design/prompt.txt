@@ -1,0 +1,11 @@
+Build this multi-screen app with the following navigation flow.
+
+## Prototype Navigation Spec
+
+### Screens
+1. Romer High-Density Landing Page with Technical Footer — Initial Screen
+
+### Navigation Flow
+No navigation links defined.
+
+Make sure the screen are connected as defined in the navigation flow.

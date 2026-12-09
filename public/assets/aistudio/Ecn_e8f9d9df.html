@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ejecución Oportuna y Limpia de ECN — Ensamblaje</title>
+  <!-- Tipografía Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    /* Scrollbar estilizada para tablas amplias */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Encabezado superior oscuro -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md w-full">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 shrink-0">
+          <!-- Icono de ingeniería y cumplimiento -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Ejecución Oportuna y Limpia de ECN — Ensamblaje
+          </h1>
+          <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            Datos Base ECN
+          </span>
+        </div>
+      </div>
+
+      <!-- Únicamente dos botones en encabezado: Cargar CSV ECN y Descargar CSV -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <span>Cargar CSV ECN</span>
+          <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+        </label>
+
+        <button id="downloadCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Descargar CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal en disposición vertical a ancho completo -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Banner de mensajes / notificaciones (sin usar alert/confirm) -->
+    <div id="statusBanner" class="hidden rounded-2xl p-4 border text-sm items-start justify-between gap-3" role="alert">
+      <div class="flex items-start gap-3">
+        <span id="statusIcon" class="mt-0.5 shrink-0"></span>
+        <div id="statusMessage" class="font-medium"></div>
+      </div>
+      <button id="closeBannerBtn" type="button" class="text-xs font-semibold opacity-75 hover:opacity-100 px-2 py-1 rounded-lg">
+        Cerrar
+      </button>
+    </div>
+
+    <!-- Sección 1: Control de Metas y Filtros -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 w-full">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Control de Metas y Filtros de Datos ECN</h2>
+          <p id="activeSummaryLine" class="text-xs text-slate-600 mt-0.5">
+            Mostrando 10 de 10 ECNs · Meta de Éxito Total: 95% · Lead Time Meta: 5 días
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <label for="goalPctInput" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Meta Éxito (%):</label>
+            <input id="goalPctInput" type="number" min="1" max="100" step="1" value="95"
+              class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-900 text-right focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <label for="leadTimeGoalInput" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Lead Time Meta (Días):</label>
+            <input id="leadTimeGoalInput" type="number" min="0" max="120" step="0.5" value="5"
+              class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-900 text-right focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+
+          <button id="loadSampleBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition">
+            Restaurar Datos Base
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros de seguimiento -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100">
+        <div>
+          <label for="filterPeriodo" class="block text-xs font-semibold text-slate-600 mb-1">Período</label>
+          <select id="filterPeriodo" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Todos los Períodos</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterLinea" class="block text-xs font-semibold text-slate-600 mb-1">Línea de Ensamblaje</label>
+          <select id="filterLinea" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Todas las Líneas</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterModelo" class="block text-xs font-semibold text-slate-600 mb-1">Modelo</label>
+          <select id="filterModelo" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Todos los Modelos</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterCumplimiento" class="block text-xs font-semibold text-slate-600 mb-1">Condición ECN</label>
+          <select id="filterCumplimiento" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Todos los ECNs</option>
+            <option value="EXITO_TOTAL">Éxito Total</option>
+            <option value="NO_EXITO">No cumple</option>
+            <option value="CON_DESVIACION">Con Desviación de Ingeniería</option>
+          </select>
+        </div>
+
+        <div class="flex items-end">
+          <button id="resetFiltersBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Limpiar Filtros
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 2: Cuatro Tarjetas KPI -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 w-full">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Éxito Total ECN</span>
+          <span id="kpiExitoBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">--</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiExitoPct" class="text-3xl font-extrabold text-slate-900">0.0%</span>
+          <span id="kpiExitoFraction" class="text-xs font-semibold text-slate-500">(0/0)</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Cumple ejecución oportuna y limpia</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ejecución Oportuna</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">A Tiempo</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiOportunaPct" class="text-3xl font-extrabold text-slate-900">0.0%</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Implementado antes o en fecha efectiva</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Ejecución Limpia</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Sin Fallas</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiLimpiaPct" class="text-3xl font-extrabold text-slate-900">0.0%</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Instrumentos validados sin desviación</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Lead Time / Desviaciones</span>
+          <span id="kpiDesvTotalBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">0 desv.</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiLeadTimeAvg" class="text-3xl font-extrabold text-slate-900">0.0 d</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Promedio de liberación a cierre en línea</p>
+      </div>
+    </section>
+
+    <!-- Gráfica 1 (Vertical): Cumplimiento de Éxito Total por Período frente a Meta -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 w-full">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Cumplimiento de Éxito Total por Período frente a Meta
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Porcentaje de ECNs con ejecución oportuna y limpia.
+          </p>
+        </div>
+        <div class="flex items-center gap-4 text-xs font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-emerald-700">
+            <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>
+            Éxito Total (%)
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-rose-700">
+            <span class="w-3 h-3 rounded-sm bg-rose-400 inline-block"></span>
+            No Cumple (%)
+          </span>
+        </div>
+      </div>
+      <div class="relative h-[340px] sm:h-[380px] w-full mt-4">
+        <canvas id="stackedPeriodChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Gráfica 2 (Vertical): Diagnóstico por Instrumento de Ingeniería (solo 7 instrumentos de completitud; excluye Desviación de ingeniería) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 w-full">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Diagnóstico por Instrumento de Ingeniería
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            % de completitud individual de cada instrumento.
+          </p>
+        </div>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700 self-start sm:self-auto">
+          % de Completitud por Instrumento
+        </span>
+      </div>
+      <div class="relative h-[380px] sm:h-[420px] w-full mt-4">
+        <canvas id="instrumentChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Gráfica 3 (Vertical): Lead Time (Días) vs. Desviaciones de Ingeniería -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 w-full">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Lead Time (Días) vs. Desviaciones de Ingeniería
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Días desde liberación hasta cierre en línea y cantidad de desviaciones por ECN, con línea vertical de Lead Time configurable.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-emerald-700">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            Éxito Total
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-rose-600">
+            <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+            No Cumple / Desviación
+          </span>
+          <span class="inline-flex items-center gap-1.5 text-amber-700">
+            <span class="w-4 border-t-2 border-dashed border-amber-500 inline-block"></span>
+            Línea Lead Time Meta
+          </span>
+        </div>
+      </div>
+      <div class="relative h-[340px] sm:h-[380px] w-full mt-4">
+        <canvas id="leadTimeChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Sección 6: Matriz de Validación Individual de Instrumentos por ECN -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">
+            Validación Individual de Instrumentos por ECN
+          </h2>
+        </div>
+        <input id="searchEcnInput" type="search" placeholder="Buscar ECN, línea o modelo..."
+          class="w-full sm:w-64 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider">
+            <tr>
+              <th class="px-3 py-3 whitespace-nowrap">ECN</th>
+              <th class="px-3 py-3 whitespace-nowrap">Período</th>
+              <th class="px-3 py-3 whitespace-nowrap">Línea</th>
+              <th class="px-3 py-3 whitespace-nowrap">Modelo</th>
+              <th class="px-3 py-3 whitespace-nowrap text-center">Oportuna</th>
+              <th class="px-3 py-3 whitespace-nowrap text-right">Lead Time</th>
+              <th class="px-2.5 py-3 text-center">Catálogo Embalaje</th>
+              <th class="px-2.5 py-3 text-center">HIP Pre-ensamble</th>
+              <th class="px-2.5 py-3 text-center">HIP Ensamble</th>
+              <th class="px-2.5 py-3 text-center">SOS Pre-ensamble</th>
+              <th class="px-2.5 py-3 text-center">SOS Ensamble</th>
+              <th class="px-2.5 py-3 text-center">Check List Tornillería</th>
+              <th class="px-2.5 py-3 text-center">Tabla de Torque</th>
+              <th class="px-2.5 py-3 text-center">Desviación Ingeniería</th>
+              <th class="px-3 py-3 whitespace-nowrap text-center">Resultado</th>
+            </tr>
+          </thead>
+          <tbody id="ecnMatrixBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Los 7 instrumentos de completitud (sin Desviación de ingeniería en la gráfica de completitud)
+    const COMPLETION_INSTRUMENTS = [
+      { key: "catalogo_embalaje", label: "Catálogo de embalaje" },
+      { key: "hip_pre_ensamble", label: "HIP Pre-ensamble" },
+      { key: "hip_ensamble", label: "HIP Ensamble" },
+      { key: "sos_pre_ensamble", label: "SOS Pre-ensamble" },
+      { key: "sos_ensamble", label: "SOS Ensamble" },
+      { key: "checklist_tornilleria", label: "Check list tornillería" },
+      { key: "tabla_torque", label: "Tabla de torque" }
+    ];
+
+    // 10 registros base precargados al iniciar (sin retrabajos)
+    const SAMPLE_ECNS = [
+      {
+        ecn: "ECN-2026-01",
+        periodo: "Sem 01 · Ene",
+        linea: "Línea 1",
+        modelo: "Alpha-X1",
+        oportuna: true,
+        leadTimeDias: 3,
+        desviaciones: 0,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: true,
+          desviacion_ingenieria: false
+        }
+      },
+      {
+        ecn: "ECN-2026-02",
+        periodo: "Sem 01 · Ene",
+        linea: "Línea 2",
+        modelo: "Delta-M4",
+        oportuna: true,
+        leadTimeDias: 4,
+        desviaciones: 0,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: true,
+          desviacion_ingenieria: false
+        }
+      },
+      {
+        ecn: "ECN-2026-03",
+        periodo: "Sem 02 · Ene",
+        linea: "Línea 1",
+        modelo: "Beta-Z2",
+        oportuna: false,
+        leadTimeDias: 7,
+        desviaciones: 2,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: false,
+          sos_pre_ensamble: true,
+          sos_ensamble: false,
+          checklist_tornilleria: true,
+          tabla_torque: false,
+          desviacion_ingenieria: true
+        }
+      },
+      {
+        ecn: "ECN-2026-04",
+        periodo: "Sem 02 · Ene",
+        linea: "Línea 3",
+        modelo: "Omega-P7",
+        oportuna: true,
+        leadTimeDias: 6,
+        desviaciones: 1,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: false,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: false,
+          tabla_torque: false,
+          desviacion_ingenieria: true
+        }
+      },
+      {
+        ecn: "ECN-2026-05",
+        periodo: "Sem 03 · Feb",
+        linea: "Línea 2",
+        modelo: "Gamma-K9",
+        oportuna: true,
+        leadTimeDias: 3.5,
+        desviaciones: 0,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: true,
+          desviacion_ingenieria: false
+        }
+      },
+      {
+        ecn: "ECN-2026-06",
+        periodo: "Sem 03 · Feb",
+        linea: "Línea 3",
+        modelo: "Sigma-R3",
+        oportuna: false,
+        leadTimeDias: 8.5,
+        desviaciones: 3,
+        instrumentos: {
+          catalogo_embalaje: false,
+          hip_pre_ensamble: true,
+          hip_ensamble: false,
+          sos_pre_ensamble: true,
+          sos_ensamble: false,
+          checklist_tornilleria: true,
+          tabla_torque: false,
+          desviacion_ingenieria: true
+        }
+      },
+      {
+        ecn: "ECN-2026-07",
+        periodo: "Sem 04 · Feb",
+        linea: "Línea 4",
+        modelo: "Alpha-X1",
+        oportuna: true,
+        leadTimeDias: 4,
+        desviaciones: 0,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: true,
+          desviacion_ingenieria: false
+        }
+      },
+      {
+        ecn: "ECN-2026-08",
+        periodo: "Sem 04 · Feb",
+        linea: "Línea 1",
+        modelo: "Sigma-R3",
+        oportuna: true,
+        leadTimeDias: 6.5,
+        desviaciones: 1,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: false,
+          desviacion_ingenieria: true
+        }
+      },
+      {
+        ecn: "ECN-2026-09",
+        periodo: "Sem 05 · Mar",
+        linea: "Línea 4",
+        modelo: "Gamma-K9",
+        oportuna: true,
+        leadTimeDias: 2.5,
+        desviaciones: 0,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: true,
+          sos_pre_ensamble: true,
+          sos_ensamble: true,
+          checklist_tornilleria: true,
+          tabla_torque: true,
+          desviacion_ingenieria: false
+        }
+      },
+      {
+        ecn: "ECN-2026-10",
+        periodo: "Sem 05 · Mar",
+        linea: "Línea 2",
+        modelo: "Omega-P7",
+        oportuna: false,
+        leadTimeDias: 9,
+        desviaciones: 2,
+        instrumentos: {
+          catalogo_embalaje: true,
+          hip_pre_ensamble: true,
+          hip_ensamble: false,
+          sos_pre_ensamble: true,
+          sos_ensamble: false,
+          checklist_tornilleria: false,
+          tabla_torque: true,
+          desviacion_ingenieria: true
+        }
+      }
+    ];
+
+    // Estado central de la aplicación
+    const state = {
+      rawEcns: [],
+      filteredEcns: [],
+      goalPct: 95,
+      leadTimeGoalDays: 5,
+      filters: {
+        periodo: "ALL",
+        linea: "ALL",
+        modelo: "ALL",
+        cumplimiento: "ALL",
+        search: ""
+      }
+    };
+
+    let stackedChartInstance = null;
+    let instrumentChartInstance = null;
+    let leadTimeChartInstance = null;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function parseBool(val) {
+      if (typeof val === "boolean") return val;
+      const s = String(val ?? "").trim().toLowerCase();
+      return ["1", "true", "si", "sí", "yes", "ok", "cumple", "aplicado", "x", "✓", "✔"].includes(s);
+    }
+
+    function parseNum(val, fallback = 0) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : fallback;
+      const cleaned = String(val ?? "").replace(",", ".").trim();
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function showBanner(type, message) {
+      const banner = document.getElementById("statusBanner");
+      const icon = document.getElementById("statusIcon");
+      const msg = document.getElementById("statusMessage");
+      banner.classList.remove(
+        "hidden", "flex",
+        "bg-emerald-50", "border-emerald-200", "text-emerald-900",
+        "bg-rose-50", "border-rose-200", "text-rose-900",
+        "bg-sky-50", "border-sky-200", "text-sky-900"
+      );
+      banner.classList.add("flex");
+
+      if (type === "success") {
+        banner.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else if (type === "error") {
+        banner.classList.add("bg-rose-50", "border-rose-200", "text-rose-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else {
+        banner.classList.add("bg-sky-50", "border-sky-200", "text-sky-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+      msg.textContent = message;
+    }
+
+    /**
+     * Evalúa cada ECN sin área de retrabajos.
+     * Un ECN es Limpio cuando no tiene Desviación de ingeniería y todos los instrumentos de completitud están completos.
+     */
+    function evaluateEcn(ecn) {
+      const inst = ecn.instrumentos || {};
+      const hasDeviation = Boolean(inst.desviacion_ingenieria) || ecn.desviaciones > 0;
+      const requiredInstrumentsOk = COMPLETION_INSTRUMENTS.every(i => Boolean(inst[i.key]));
+
+      const limpia = !hasDeviation && requiredInstrumentsOk;
+      const exitoTotal = Boolean(ecn.oportuna) && limpia;
+
+      return {
+        ...ecn,
+        hasDeviation,
+        limpia,
+        exitoTotal
+      };
+    }
+
+    function parseCsvToEcns(csvText) {
+      const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+
+      const first = lines[0];
+      const delim = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+
+      const splitRow = (line) => {
+        const out = [];
+        let cur = "";
+        let q = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') q = !q;
+          else if (ch === delim && !q) {
+            out.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+
+      const headers = splitRow(lines[0]).map(h => h.toLowerCase());
+      const findIdx = (patterns, fallback) => {
+        for (const p of patterns) {
+          const i = headers.findIndex(h => h.includes(p));
+          if (i !== -1) return i;
+        }
+        return fallback;
+      };
+
+      const idxEcn = findIdx(["ecn", "id", "cambio"], 0);
+      const idxPeriodo = findIdx(["periodo", "período", "semana", "mes", "lote"], 1);
+      const idxLinea = findIdx(["linea", "línea"], 2);
+      const idxModelo = findIdx(["modelo"], 3);
+      const idxOportuna = findIdx(["oportun", "tiempo", "a tiempo"], 4);
+      const idxLeadTime = findIdx(["lead", "dias", "días"], 5);
+      const idxDesvCount = findIdx(["cant", "num", "nro", "desviaciones"], 6);
+
+      const idxCatEmb = findIdx(["embalaje"], 7);
+      const idxHipPre = findIdx(["hip pre"], 8);
+      const idxHipEns = findIdx(["hip ens"], 9);
+      const idxSosPre = findIdx(["sos pre"], 10);
+      const idxSosEns = findIdx(["sos ens"], 11);
+      const idxCheck = findIdx(["torniller", "check"], 12);
+      const idxTorque = findIdx(["torque"], 13);
+      const idxDesvFlag = findIdx(["desviacion de ingenier", "desviación de ingenier", "desviacion", "desviación"], 14);
+
+      const parsed = [];
+      for (let r = 1; r < lines.length; r++) {
+        const row = splitRow(lines[r]);
+        if (row.every(c => c === "")) continue;
+
+        const desvFlag = parseBool(row[idxDesvFlag]);
+        const desvNumRaw = parseNum(row[idxDesvCount], desvFlag ? 1 : 0);
+        const desvNum = desvFlag && desvNumRaw === 0 ? 1 : desvNumRaw;
+
+        parsed.push({
+          ecn: row[idxEcn] || `ECN-${r}`,
+          periodo: row[idxPeriodo] || "Sin Período",
+          linea: row[idxLinea] || "Sin Línea",
+          modelo: row[idxModelo] || "Sin Modelo",
+          oportuna: parseBool(row[idxOportuna]),
+          leadTimeDias: Math.max(0, parseNum(row[idxLeadTime], 0)),
+          desviaciones: Math.max(0, desvNum),
+          instrumentos: {
+            catalogo_embalaje: parseBool(row[idxCatEmb]),
+            hip_pre_ensamble: parseBool(row[idxHipPre]),
+            hip_ensamble: parseBool(row[idxHipEns]),
+            sos_pre_ensamble: parseBool(row[idxSosPre]),
+            sos_ensamble: parseBool(row[idxSosEns]),
+            checklist_tornilleria: parseBool(row[idxCheck]),
+            tabla_torque: parseBool(row[idxTorque]),
+            desviacion_ingenieria: desvFlag || desvNum > 0
+          }
+        });
+      }
+      return parsed;
+    }
+
+    function populateFilters() {
+      const periodos = [...new Set(state.rawEcns.map(e => e.periodo))];
+      const lineas = [...new Set(state.rawEcns.map(e => e.linea))].sort();
+      const modelos = [...new Set(state.rawEcns.map(e => e.modelo))].sort();
+
+      const fill = (id, vals, labelAll) => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = `<option value="ALL">${labelAll}</option>` +
+          vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+        el.value = vals.includes(prev) ? prev : "ALL";
+      };
+
+      fill("filterPeriodo", periodos, "Todos los Períodos");
+      fill("filterLinea", lineas, "Todas las Líneas");
+      fill("filterModelo", modelos, "Todos los Modelos");
+    }
+
+    function applyFilters() {
+      const evaluated = state.rawEcns.map(evaluateEcn);
+      const { periodo, linea, modelo, cumplimiento, search } = state.filters;
+      const q = search.trim().toLowerCase();
+
+      state.filteredEcns = evaluated.filter(item => {
+        if (periodo !== "ALL" && item.periodo !== periodo) return false;
+        if (linea !== "ALL" && item.linea !== linea) return false;
+        if (modelo !== "ALL" && item.modelo !== modelo) return false;
+        if (cumplimiento === "EXITO_TOTAL" && !item.exitoTotal) return false;
+        if (cumplimiento === "NO_EXITO" && item.exitoTotal) return false;
+        if (cumplimiento === "CON_DESVIACION" && !item.hasDeviation) return false;
+        if (q) {
+          const hay = `${item.ecn} ${item.periodo} ${item.linea} ${item.modelo}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      updateSummaryLine();
+      renderKPIs();
+      renderStackedPeriodChart();
+      renderInstrumentChart();
+      renderLeadTimeChart();
+      renderMatrixTable();
+    }
+
+    function updateSummaryLine() {
+      document.getElementById("activeSummaryLine").textContent =
+        `Mostrando ${state.filteredEcns.length} de ${state.rawEcns.length} ECNs · Meta de Éxito Total: ${state.goalPct}% · Lead Time Meta: ${state.leadTimeGoalDays} días`;
+    }
+
+    function renderKPIs() {
+      const rows = state.filteredEcns;
+      const total = rows.length;
+
+      if (total === 0) {
+        document.getElementById("kpiExitoPct").textContent = "0.0%";
+        document.getElementById("kpiExitoFraction").textContent = "(0/0)";
+        document.getElementById("kpiExitoBadge").textContent = "Sin datos";
+        document.getElementById("kpiOportunaPct").textContent = "0.0%";
+        document.getElementById("kpiLimpiaPct").textContent = "0.0%";
+        document.getElementById("kpiLeadTimeAvg").textContent = "0.0 d";
+        document.getElementById("kpiDesvTotalBadge").textContent = "0 desv.";
+        return;
+      }
+
+      const exitoCount = rows.filter(r => r.exitoTotal).length;
+      const oportunaCount = rows.filter(r => r.oportuna).length;
+      const limpiaCount = rows.filter(r => r.limpia).length;
+      const avgLead = rows.reduce((a, b) => a + b.leadTimeDias, 0) / total;
+      const totalDesv = rows.reduce((a, b) => a + b.desviaciones, 0);
+
+      const exitoPct = (exitoCount / total) * 100;
+      const oportunaPct = (oportunaCount / total) * 100;
+      const limpiaPct = (limpiaCount / total) * 100;
+
+      document.getElementById("kpiExitoPct").textContent = `${exitoPct.toFixed(1)}%`;
+      document.getElementById("kpiExitoFraction").textContent = `(${exitoCount}/${total})`;
+      document.getElementById("kpiOportunaPct").textContent = `${oportunaPct.toFixed(1)}%`;
+      document.getElementById("kpiLimpiaPct").textContent = `${limpiaPct.toFixed(1)}%`;
+      document.getElementById("kpiLeadTimeAvg").textContent = `${avgLead.toFixed(1)} d`;
+      document.getElementById("kpiDesvTotalBadge").textContent = `${totalDesv} desv.`;
+
+      const badge = document.getElementById("kpiExitoBadge");
+      if (exitoPct >= state.goalPct) {
+        badge.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+        badge.textContent = "Sobre Meta";
+      } else {
+        badge.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800";
+        badge.textContent = "Bajo Meta";
+      }
+    }
+
+    // Plugin para línea horizontal dinámica según Meta Éxito (%)
+    const goalLinePlugin = {
+      id: "goalLinePlugin",
+      afterDatasetsDraw(chart, args, pluginOptions) {
+        if (!pluginOptions || typeof pluginOptions.goalPct !== "number") return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const yPos = scales.y.getPixelForValue(pluginOptions.goalPct);
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#0f172a";
+        ctx.moveTo(chartArea.left, yPos);
+        ctx.lineTo(chartArea.right, yPos);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 11px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`Meta: ${pluginOptions.goalPct}%`, chartArea.right - 6, yPos - 6);
+        ctx.restore();
+      }
+    };
+
+    function renderStackedPeriodChart() {
+      const ctx = document.getElementById("stackedPeriodChart").getContext("2d");
+      if (stackedChartInstance) stackedChartInstance.destroy();
+
+      const map = new Map();
+      for (const r of state.filteredEcns) {
+        if (!map.has(r.periodo)) {
+          map.set(r.periodo, { total: 0, exito: 0 });
+        }
+        const bucket = map.get(r.periodo);
+        bucket.total += 1;
+        if (r.exitoTotal) bucket.exito += 1;
+      }
+
+      const labels = Array.from(map.keys());
+      const successPct = labels.map(k => {
+        const b = map.get(k);
+        return b.total > 0 ? Number(((b.exito / b.total) * 100).toFixed(1)) : 0;
+      });
+      const failPct = successPct.map(v => Number((100 - v).toFixed(1)));
+
+      stackedChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Éxito Total (Oportuna y Limpia %)",
+              data: successPct,
+              backgroundColor: "rgba(16, 185, 129, 0.88)",
+              borderColor: "rgb(5, 150, 105)",
+              borderWidth: 1,
+              stack: "periodoStack"
+            },
+            {
+              label: "No Cumple Éxito Total (%)",
+              data: failPct,
+              backgroundColor: "rgba(251, 113, 133, 0.85)",
+              borderColor: "rgb(225, 29, 72)",
+              borderWidth: 1,
+              stack: "periodoStack"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            goalLinePlugin: { goalPct: state.goalPct },
+            legend: {
+              position: "top",
+              labels: { font: { size: 12, weight: "600" } }
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const periodKey = labels[idx];
+                  const b = map.get(periodKey);
+                  return b ? [`ECNs exitosos: ${b.exito} de ${b.total}`] : [];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { display: false }
+            },
+            y: {
+              stacked: true,
+              min: 0,
+              max: 100,
+              ticks: { callback: v => `${v}%` },
+              title: { display: true, text: "Porcentaje de ECNs (%)", font: { weight: "700" } }
+            }
+          }
+        },
+        plugins: [goalLinePlugin]
+      });
+    }
+
+    /**
+     * Gráfica 2: % de completitud individual de cada uno de los 7 instrumentos
+     * (excluye "Desviación de ingeniería").
+     */
+    function renderInstrumentChart() {
+      const ctx = document.getElementById("instrumentChart").getContext("2d");
+      if (instrumentChartInstance) instrumentChartInstance.destroy();
+
+      const total = state.filteredEcns.length;
+      const stats = COMPLETION_INSTRUMENTS.map(inst => {
+        const count = state.filteredEcns.filter(r => Boolean(r.instrumentos[inst.key])).length;
+        const pct = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
+        return { label: inst.label, pct, count, total };
+      }).sort((a, b) => a.pct - b.pct);
+
+      instrumentChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: stats.map(s => s.label),
+          datasets: [{
+            label: "% de completitud",
+            data: stats.map(s => s.pct),
+            backgroundColor: stats.map(s =>
+              s.pct >= 90 ? "rgba(16, 185, 129, 0.86)" :
+              s.pct >= 75 ? "rgba(245, 158, 11, 0.86)" :
+              "rgba(244, 63, 94, 0.86)"
+            ),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const item = stats[context.dataIndex];
+                  return `${item.pct.toFixed(1)}% (${item.count} de ${item.total} ECNs)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0,
+              max: 100,
+              ticks: { callback: v => `${v}%` },
+              title: { display: true, text: "% de Completitud por Instrumento", font: { weight: "700" } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: "600" } }
+            }
+          }
+        }
+      });
+    }
+
+    // Plugin para línea vertical dinámica en eje X según Lead Time Meta (Días)
+    const leadTimeVerticalLinePlugin = {
+      id: "leadTimeVerticalLinePlugin",
+      afterDatasetsDraw(chart, args, pluginOptions) {
+        if (!pluginOptions || typeof pluginOptions.leadTimeGoal !== "number") return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.x) return;
+
+        const xPos = scales.x.getPixelForValue(pluginOptions.leadTimeGoal);
+        if (xPos < chartArea.left || xPos > chartArea.right) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "#d97706";
+        ctx.moveTo(xPos, chartArea.top);
+        ctx.lineTo(xPos, chartArea.bottom);
+        ctx.stroke();
+
+        ctx.fillStyle = "#b45309";
+        ctx.font = "bold 11px Inter, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`Lead Time Meta: ${pluginOptions.leadTimeGoal} d`, Math.min(xPos + 6, chartArea.right - 115), chartArea.top + 14);
+        ctx.restore();
+      }
+    };
+
+    function renderLeadTimeChart() {
+      const ctx = document.getElementById("leadTimeChart").getContext("2d");
+      if (leadTimeChartInstance) leadTimeChartInstance.destroy();
+
+      const successPoints = [];
+      const nonSuccessPoints = [];
+
+      for (const r of state.filteredEcns) {
+        const pt = {
+          x: r.leadTimeDias,
+          y: r.desviaciones,
+          ecn: r.ecn,
+          linea: r.linea,
+          modelo: r.modelo,
+          oportuna: r.oportuna,
+          limpia: r.limpia
+        };
+        if (r.exitoTotal) successPoints.push(pt);
+        else nonSuccessPoints.push(pt);
+      }
+
+      const maxX = Math.max(
+        state.leadTimeGoalDays + 2,
+        ...state.filteredEcns.map(r => r.leadTimeDias + 1),
+        10
+      );
+
+      leadTimeChartInstance = new Chart(ctx, {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "Éxito Total",
+              data: successPoints,
+              backgroundColor: "rgba(16, 185, 129, 0.85)",
+              borderColor: "rgb(5, 150, 105)",
+              pointRadius: 7,
+              pointHoverRadius: 9
+            },
+            {
+              label: "No Cumple / Desviación",
+              data: nonSuccessPoints,
+              backgroundColor: "rgba(244, 63, 94, 0.85)",
+              borderColor: "rgb(225, 29, 72)",
+              pointRadius: 7,
+              pointHoverRadius: 9
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            leadTimeVerticalLinePlugin: { leadTimeGoal: state.leadTimeGoalDays },
+            legend: {
+              position: "top",
+              labels: { font: { size: 12, weight: "600" } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const d = context.raw;
+                  return `${d.ecn} (${d.linea} · ${d.modelo}): Lead Time ${d.x} días · Desviaciones ${d.y}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              min: 0,
+              suggestedMax: maxX,
+              title: { display: true, text: "Lead Time de Implementación (Días)", font: { weight: "700" } }
+            },
+            y: {
+              min: 0,
+              ticks: { stepSize: 1 },
+              title: { display: true, text: "Cantidad de Desviaciones de Ingeniería", font: { weight: "700" } }
+            }
+          }
+        },
+        plugins: [leadTimeVerticalLinePlugin]
+      });
+    }
+
+    function renderInstBadge(ok, isException) {
+      if (isException) {
+        return ok
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Sí</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">No</span>`;
+      }
+      return ok
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">OK</span>`
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Pend.</span>`;
+    }
+
+    function renderMatrixTable() {
+      const tbody = document.getElementById("ecnMatrixBody");
+      if (state.filteredEcns.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="15" class="px-4 py-8 text-center text-sm text-slate-500">
+              No hay registros ECN que coincidan con los filtros seleccionados.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.filteredEcns.map(r => {
+        const inst = r.instrumentos;
+        const resultBadge = r.exitoTotal
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Éxito Total</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">No cumple</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(r.ecn)}</td>
+            <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escapeHtml(r.periodo)}</td>
+            <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escapeHtml(r.linea)}</td>
+            <td class="px-3 py-2.5 text-slate-700 whitespace-nowrap">${escapeHtml(r.modelo)}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">${renderInstBadge(r.oportuna, false)}</td>
+            <td class="px-3 py-2.5 text-right font-mono font-semibold text-slate-800 whitespace-nowrap">${r.leadTimeDias} d</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.catalogo_embalaje, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.hip_pre_ensamble, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.hip_ensamble, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.sos_pre_ensamble, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.sos_ensamble, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.checklist_tornilleria, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.tabla_torque, false)}</td>
+            <td class="px-2.5 py-2.5 text-center">${renderInstBadge(inst.desviacion_ingenieria, true)}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">${resultBadge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function downloadCsv() {
+      const headers = [
+        "ECN", "Periodo", "Linea", "Modelo", "Oportuna", "Limpia", "Exito_Total",
+        "Lead_Time_Dias", "Desviaciones_Cant", "Catalogo_Embalaje", "HIP_Pre_Ensamble",
+        "HIP_Ensamble", "SOS_Pre_Ensamble", "SOS_Ensamble", "Check_List_Tornilleria",
+        "Tabla_Torque", "Desviacion_Ingenieria"
+      ];
+      const lines = [
+        headers.join(","),
+        ...state.filteredEcns.map(r => [
+          r.ecn, r.periodo, r.linea, r.modelo,
+          r.oportuna ? "SI" : "NO", r.limpia ? "SI" : "NO", r.exitoTotal ? "SI" : "NO",
+          r.leadTimeDias, r.desviaciones,
+          r.instrumentos.catalogo_embalaje ? "SI" : "NO",
+          r.instrumentos.hip_pre_ensamble ? "SI" : "NO",
+          r.instrumentos.hip_ensamble ? "SI" : "NO",
+          r.instrumentos.sos_pre_ensamble ? "SI" : "NO",
+          r.instrumentos.sos_ensamble ? "SI" : "NO",
+          r.instrumentos.checklist_tornilleria ? "SI" : "NO",
+          r.instrumentos.tabla_torque ? "SI" : "NO",
+          r.instrumentos.desviacion_ingenieria ? "SI" : "NO"
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      ];
+
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "datos_ecn_ensamblaje.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadSampleData() {
+      state.rawEcns = SAMPLE_ECNS.map(x => ({ ...x, instrumentos: { ...x.instrumentos } }));
+      const badge = document.getElementById("sourceBadge");
+      badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>Datos Base ECN`;
+      populateFilters();
+      applyFilters();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("closeBannerBtn").addEventListener("click", () => {
+        document.getElementById("statusBanner").classList.add("hidden");
+        document.getElementById("statusBanner").classList.remove("flex");
+      });
+
+      document.getElementById("downloadCsvBtn").addEventListener("click", downloadCsv);
+      document.getElementById("loadSampleBtn").addEventListener("click", () => {
+        loadSampleData();
+        showBanner("info", "Se restauraron los 10 registros ECN base.");
+      });
+
+      document.getElementById("goalPctInput").addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        state.goalPct = Number.isFinite(val) && val > 0 ? Math.min(100, val) : 95;
+        updateSummaryLine();
+        renderKPIs();
+        renderStackedPeriodChart();
+      });
+
+      document.getElementById("leadTimeGoalInput").addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        state.leadTimeGoalDays = Number.isFinite(val) && val >= 0 ? val : 5;
+        updateSummaryLine();
+        renderLeadTimeChart();
+      });
+
+      document.getElementById("csvFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = parseCsvToEcns(String(ev.target?.result || ""));
+            if (parsed.length === 0) {
+              showBanner("error", "El CSV no contiene filas válidas de ECN.");
+              return;
+            }
+            state.rawEcns = parsed;
+            const badge = document.getElementById("sourceBadge");
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>${escapeHtml(file.name)}`;
+            populateFilters();
+            applyFilters();
+            showBanner("success", `Cargados ${parsed.length} registros ECN desde "${file.name}".`);
+          } catch (err) {
+            showBanner("error", "Error al procesar el archivo CSV seleccionado.");
+          }
+        };
+        reader.readAsText(file, "UTF-8");
+        e.target.value = "";
+      });
+
+      document.getElementById("filterPeriodo").addEventListener("change", (e) => {
+        state.filters.periodo = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterLinea").addEventListener("change", (e) => {
+        state.filters.linea = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterModelo").addEventListener("change", (e) => {
+        state.filters.modelo = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterCumplimiento").addEventListener("change", (e) => {
+        state.filters.cumplimiento = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("searchEcnInput").addEventListener("input", (e) => {
+        state.filters.search = e.target.value;
+        applyFilters();
+      });
+
+      document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        state.filters = { periodo: "ALL", linea: "ALL", modelo: "ALL", cumplimiento: "ALL", search: "" };
+        document.getElementById("filterPeriodo").value = "ALL";
+        document.getElementById("filterLinea").value = "ALL";
+        document.getElementById("filterModelo").value = "ALL";
+        document.getElementById("filterCumplimiento").value = "ALL";
+        document.getElementById("searchEcnInput").value = "";
+        applyFilters();
+      });
+
+      loadSampleData();
+    });
+  </script>
+</body>
+</html>

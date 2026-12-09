@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Varianza de Tiempo Estándar | KPIS (BD1)</title>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Scrollbar sutil para tabla y paneles */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Encabezado superior en flujo normal (no fijo ni pegajoso) -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400 shrink-0">
+          <!-- Icono SVG de cronómetro / variación industrial -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Varianza de Tiempo Estándar vs. Actual
+          </h1>
+          <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            Datos de Muestra (BD1)
+          </span>
+        </div>
+      </div>
+
+      <!-- Botones de acción en Varianza de Tiempo Estándar vs. Actual -->
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+
+        <button id="uploadCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition flex items-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Cargar CSV
+        </button>
+
+        <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Descargar CSV
+        </button>
+
+        <button id="loadSampleBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Restaurar datos
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Notificación / Estado de carga -->
+    <div id="statusBanner" class="hidden rounded-2xl p-4 border text-sm flex items-start justify-between gap-3 transition-all" role="alert">
+      <div class="flex items-start gap-3">
+        <span id="statusIcon" class="mt-0.5 shrink-0"></span>
+        <div id="statusMessage" class="font-medium"></div>
+      </div>
+      <button id="closeBannerBtn" type="button" class="text-xs font-semibold opacity-75 hover:opacity-100 px-2 py-1 rounded-lg">
+        Cerrar
+      </button>
+    </div>
+
+    <!-- Barra de Filtros Interactivos -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">Filtros de Análisis Operativo</h2>
+        </div>
+        <button id="resetFiltersBtn" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-900 underline self-start sm:self-auto">
+          Limpiar filtros
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="filterLinea" class="block text-xs font-semibold text-slate-600 mb-1.5">Línea</label>
+          <select id="filterLinea" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+            <option value="ALL">Todas las Líneas</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterMes" class="block text-xs font-semibold text-slate-600 mb-1.5">Mes</label>
+          <select id="filterMes" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+            <option value="ALL">Todos los Meses</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterModelo" class="block text-xs font-semibold text-slate-600 mb-1.5">Modelo</label>
+          <select id="filterModelo" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+            <option value="ALL">Todos los Modelos</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterEstado" class="block text-xs font-semibold text-slate-600 mb-1.5">Condición de Varianza</label>
+          <select id="filterEstado" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none">
+            <option value="ALL">Todos (Sobretiempo y Ahorro)</option>
+            <option value="UNFAVORABLE">Desfavorable / Sobretiempo (&gt; 0)</option>
+            <option value="FAVORABLE">Favorable / Ahorro (&lt; 0)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tarjetas KPI -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Varianza Promedio -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Varianza Promedio</span>
+          <span id="kpiVarBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">--</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiVarSeg" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0.0 s</span>
+          <span id="kpiVarPct" class="text-sm font-bold text-slate-600">(0.0%)</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Real Promedio − Tiempo Standard (Seg)</p>
+      </div>
+
+      <!-- KPI 2: Tiempo Standard Promedio -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tiempo Standard Prom.</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">Meta</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiStdAvg" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0.0 s</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Referencia base de ciclo por registro</p>
+      </div>
+
+      <!-- KPI 3: Tiempo Real Promedio -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tiempo Real Prom.</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Actual</span>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiRealAvg" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0.0 s</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Promedio de ejecución observado en planta</p>
+      </div>
+
+      <!-- KPI 4: Sobretiempo vs. Ahorro -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Sobretiempo vs. Ahorro</span>
+          <span id="kpiCountTotal" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">0 reg.</span>
+        </div>
+        <div class="mt-2.5 flex items-center gap-3">
+          <div>
+            <span id="kpiUnfavCount" class="text-2xl font-extrabold text-rose-600">0</span>
+            <span class="text-xs font-semibold text-rose-700 ml-1">Extra</span>
+          </div>
+          <span class="text-slate-300 font-bold">/</span>
+          <div>
+            <span id="kpiFavCount" class="text-2xl font-extrabold text-emerald-600">0</span>
+            <span class="text-xs font-semibold text-emerald-700 ml-1">Ahorro</span>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 mt-1.5">Registros por encima (+) o por debajo (−) de 0</p>
+      </div>
+    </section>
+
+    <!-- Sección Principal: Gráfico de Varianza Divergente + Resumen Lateral -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <!-- Gráfico de Varianza Divergente (8 columnas en XL) -->
+      <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Gráfico de Varianza Divergente (Desviación vs. Línea Base 0)
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Barras positivas (&gt; 0) = <strong class="text-rose-600">Tiempo extra / desfavorable</strong> · Barras negativas (&lt; 0) = <strong class="text-emerald-600">Ahorro de tiempo / favorable</strong>
+            </p>
+          </div>
+
+          <!-- Controles del gráfico divergente -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button id="metricSegBtn" type="button" data-metric="seg"
+                class="metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+                Varianza (Seg)
+              </button>
+              <button id="metricPctBtn" type="button" data-metric="pct"
+                class="metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                Varianza %
+              </button>
+            </div>
+
+            <select id="groupBySelect" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-sky-500 outline-none">
+              <option value="record">Por Registro (Fecha · Línea · Modelo)</option>
+              <option value="Linea">Agrupado por Línea</option>
+              <option value="Modelo">Agrupado por Modelo</option>
+              <option value="Mes">Agrupado por Mes</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Leyenda explícita de dirección -->
+        <div class="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-1.5 font-medium text-rose-700">
+              <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span>
+              Positivo (+): Más tiempo que el estándar (Cuello de botella / Desfavorable)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+              <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>
+              Negativo (−): Menos tiempo que el estándar (Ahorro / Favorable)
+            </span>
+          </div>
+          <button id="sortDivergentBtn" type="button" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">
+            Ordenar: Mayor a menor desvío
+          </button>
+        </div>
+
+        <!-- Contenedor Canvas Responsivo -->
+        <div class="relative flex-1 min-h-[380px] sm:min-h-[430px] w-full mt-1">
+          <canvas id="divergentChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Panel lateral: Top Desvíos y Ahorros (4 columnas en XL) -->
+      <div class="xl:col-span-4 space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">Mayores Sobretiempos (Cuellos de Botella)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Mayor desviación positiva respecto al tiempo estándar</p>
+          <ul id="topBottlenecksList" class="mt-4 space-y-2.5"></ul>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">Mejores Eficiencias (Ahorro de Tiempo)</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Mayor reducción de tiempo por debajo del estándar</p>
+          <ul id="topSavingsList" class="mt-4 space-y-2.5"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabla de Detalle de Registros de BD1 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Detalle de Registros — Hoja BD1</h2>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <input id="tableSearchInput" type="search" placeholder="Buscar línea, modelo o fecha..."
+            class="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3 py-2 text-xs font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider">
+            <tr>
+              <th class="px-4 py-3 whitespace-nowrap">Linea</th>
+              <th class="px-4 py-3 whitespace-nowrap">Mes</th>
+              <th class="px-4 py-3 whitespace-nowrap">Fecha</th>
+              <th class="px-4 py-3 whitespace-nowrap">Modelo</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Tiempo Standard (Seg)</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Tiempo Real Promedio (Seg)</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Varianza (Seg)</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Varianza %</th>
+              <th class="px-4 py-3 whitespace-nowrap text-center">Estado</th>
+            </tr>
+          </thead>
+          <tbody id="bd1TableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Datos iniciales realistas simulando la hoja "BD1" del archivo "KPIS"
+     * Encabezados en Fila 1:
+     * Linea | Mes | Fecha | Modelo | Tiempo Standard (Seg) | Tiempo Real Promedio (Seg) | Varianza %
+     */
+    const SAMPLE_BD1_ROWS = [
+      ["Línea 1", "Enero", "2026-01-08", "Alpha-X1", 40, 47, 17.5],
+      ["Línea 1", "Enero", "2026-01-14", "Alpha-X1", 40, 38, -5.0],
+      ["Línea 1", "Febrero", "2026-02-05", "Beta-Z2", 55, 64, 16.36],
+      ["Línea 2", "Enero", "2026-01-11", "Delta-M4", 30, 27, -10.0],
+      ["Línea 2", "Enero", "2026-01-19", "Delta-M4", 30, 35, 16.67],
+      ["Línea 2", "Febrero", "2026-02-09", "Gamma-K9", 60, 56, -6.67],
+      ["Línea 3", "Enero", "2026-01-15", "Omega-P7", 50, 61, 22.0],
+      ["Línea 3", "Febrero", "2026-02-03", "Omega-P7", 50, 46, -8.0],
+      ["Línea 3", "Febrero", "2026-02-18", "Sigma-R3", 45, 51, 13.33],
+      ["Línea 4", "Marzo", "2026-03-04", "Alpha-X1", 40, 36, -10.0],
+      ["Línea 4", "Marzo", "2026-03-12", "Sigma-R3", 45, 49, 8.89],
+      ["Línea 4", "Marzo", "2026-03-22", "Gamma-K9", 60, 54, -10.0]
+    ];
+
+    // Estado global de la aplicación
+    const state = {
+      rawRecords: [],
+      filteredRecords: [],
+      metricMode: "seg", // "seg" | "pct"
+      groupBy: "record", // "record" | "Linea" | "Modelo" | "Mes"
+      sortMode: "absDesc", // "absDesc" | "asc" | "desc"
+      filters: {
+        linea: "ALL",
+        mes: "ALL",
+        modelo: "ALL",
+        estado: "ALL",
+        search: ""
+      },
+      sourceLabel: "Datos de Muestra (BD1)"
+    };
+
+    let divergentChartInstance = null;
+
+    // Utilidades de formato y parseo numérico
+    function parseNumber(val) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+      if (val === null || val === undefined) return 0;
+      const cleaned = String(val).replace("%", "").replace(/\s+/g, "").replace(",", ".");
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function formatSigned(num, decimals = 1, suffix = "") {
+      const sign = num > 0 ? "+" : "";
+      return `${sign}${num.toFixed(decimals)}${suffix}`;
+    }
+
+    function showBanner(type, message) {
+      const banner = document.getElementById("statusBanner");
+      const icon = document.getElementById("statusIcon");
+      const msg = document.getElementById("statusMessage");
+
+      banner.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "text-emerald-900", "bg-rose-50", "border-rose-200", "text-rose-900", "bg-sky-50", "border-sky-200", "text-sky-900");
+
+      if (type === "success") {
+        banner.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else if (type === "error") {
+        banner.classList.add("bg-rose-50", "border-rose-200", "text-rose-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else {
+        banner.classList.add("bg-sky-50", "border-sky-200", "text-sky-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+
+      msg.textContent = message;
+    }
+
+    function updateSourceBadge(text, mode = "sample") {
+      state.sourceLabel = text;
+      const badge = document.getElementById("sourceBadge");
+      if (mode === "live") {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>${text}`;
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>${text}`;
+      }
+    }
+
+    /**
+     * Convierte una matriz de filas (donde startRow - 1 es la fila de encabezados)
+     * en registros normalizados con los campos de BD1.
+     */
+    function normalizeRowsFromMatrix(matrix, startRow = 1) {
+      if (!Array.isArray(matrix) || matrix.length === 0) return [];
+      const headerIdx = Math.max(0, (parseInt(startRow, 10) || 1) - 1);
+      if (matrix.length <= headerIdx) return [];
+
+      const headers = matrix[headerIdx].map(h => String(h || "").trim().toLowerCase());
+      const dataRows = matrix.slice(headerIdx + 1);
+
+      const findCol = (candidates, fallbackIndex) => {
+        for (const cand of candidates) {
+          const idx = headers.findIndex(h => h.includes(cand));
+          if (idx !== -1) return idx;
+        }
+        return fallbackIndex;
+      };
+
+      const colLinea = findCol(["linea", "línea"], 0);
+      const colMes = findCol(["mes"], 1);
+      const colFecha = findCol(["fecha"], 2);
+      const colModelo = findCol(["modelo"], 3);
+      const colStd = findCol(["standard", "estándar", "estandar", "std"], 4);
+      const colReal = findCol(["real", "actual"], 5);
+      const colVarPct = findCol(["varianza %", "varianza%", "var %", "varianza"], 6);
+
+      const records = [];
+      for (const row of dataRows) {
+        if (!row || row.every(cell => String(cell ?? "").trim() === "")) continue;
+
+        const linea = String(row[colLinea] ?? "Sin Línea").trim() || "Sin Línea";
+        const mes = String(row[colMes] ?? "Sin Mes").trim() || "Sin Mes";
+        const fecha = String(row[colFecha] ?? "").trim();
+        const modelo = String(row[colModelo] ?? "Sin Modelo").trim() || "Sin Modelo";
+        const tiempoStandard = parseNumber(row[colStd]);
+        const tiempoReal = parseNumber(row[colReal]);
+        const varianzaSeg = tiempoReal - tiempoStandard;
+
+        let varianzaPct = 0;
+        const rawPctCell = row[colVarPct];
+        if (rawPctCell !== undefined && String(rawPctCell).trim() !== "") {
+          varianzaPct = parseNumber(rawPctCell);
+        } else if (tiempoStandard !== 0) {
+          varianzaPct = (varianzaSeg / tiempoStandard) * 100;
+        }
+
+        records.push({
+          linea,
+          mes,
+          fecha,
+          modelo,
+          tiempoStandard,
+          tiempoReal,
+          varianzaSeg,
+          varianzaPct
+        });
+      }
+      return records;
+    }
+
+    /**
+     * Parser de texto CSV / TSV (soporta comas, punto y coma y tabulaciones de Excel/Sheets)
+     */
+    function parseDelimitedText(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return [];
+
+      const firstLine = lines[0];
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      const semiCount = (firstLine.match(/;/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+
+      let delimiter = ",";
+      if (tabCount >= semiCount && tabCount >= commaCount && tabCount > 0) delimiter = "\t";
+      else if (semiCount > commaCount) delimiter = ";";
+
+      return lines.map(line => {
+        const result = [];
+        let current = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === delimiter && !inQuotes) {
+            result.push(current.trim());
+            current = "";
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      });
+    }
+
+    function populateFilters() {
+      const lineas = [...new Set(state.rawRecords.map(r => r.linea))].sort();
+      const meses = [...new Set(state.rawRecords.map(r => r.mes))];
+      const modelos = [...new Set(state.rawRecords.map(r => r.modelo))].sort();
+
+      const fillSelect = (selectId, items, allLabel) => {
+        const sel = document.getElementById(selectId);
+        const prev = sel.value;
+        sel.innerHTML = `<option value="ALL">${allLabel}</option>` +
+          items.map(item => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
+        sel.value = items.includes(prev) ? prev : "ALL";
+      };
+
+      fillSelect("filterLinea", lineas, "Todas las Líneas");
+      fillSelect("filterMes", meses, "Todos los Meses");
+      fillSelect("filterModelo", modelos, "Todos los Modelos");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function applyFilters() {
+      const { linea, mes, modelo, estado, search } = state.filters;
+      const q = search.trim().toLowerCase();
+
+      state.filteredRecords = state.rawRecords.filter(r => {
+        if (linea !== "ALL" && r.linea !== linea) return false;
+        if (mes !== "ALL" && r.mes !== mes) return false;
+        if (modelo !== "ALL" && r.modelo !== modelo) return false;
+        if (estado === "UNFAVORABLE" && !(r.varianzaSeg > 0)) return false;
+        if (estado === "FAVORABLE" && !(r.varianzaSeg < 0)) return false;
+
+        if (q) {
+          const haystack = `${r.linea} ${r.mes} ${r.fecha} ${r.modelo}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      renderAll();
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderDivergentChart();
+      renderSideLists();
+      renderTable();
+    }
+
+    function renderKPIs() {
+      const rows = state.filteredRecords;
+      const count = rows.length;
+
+      if (count === 0) {
+        document.getElementById("kpiVarSeg").textContent = "0.0 s";
+        document.getElementById("kpiVarPct").textContent = "(0.0%)";
+        document.getElementById("kpiVarBadge").textContent = "Sin datos";
+        document.getElementById("kpiStdAvg").textContent = "0.0 s";
+        document.getElementById("kpiRealAvg").textContent = "0.0 s";
+        document.getElementById("kpiUnfavCount").textContent = "0";
+        document.getElementById("kpiFavCount").textContent = "0";
+        document.getElementById("kpiCountTotal").textContent = "0 reg.";
+        return;
+      }
+
+      const avgVarSeg = rows.reduce((acc, r) => acc + r.varianzaSeg, 0) / count;
+      const avgStd = rows.reduce((acc, r) => acc + r.tiempoStandard, 0) / count;
+      const avgReal = rows.reduce((acc, r) => acc + r.tiempoReal, 0) / count;
+      const avgVarPct = avgStd !== 0
+        ? (avgVarSeg / avgStd) * 100
+        : rows.reduce((acc, r) => acc + r.varianzaPct, 0) / count;
+
+      const unfavCount = rows.filter(r => r.varianzaSeg > 0).length;
+      const favCount = rows.filter(r => r.varianzaSeg < 0).length;
+
+      const varSegEl = document.getElementById("kpiVarSeg");
+      const varPctEl = document.getElementById("kpiVarPct");
+      const varBadgeEl = document.getElementById("kpiVarBadge");
+
+      varSegEl.textContent = formatSigned(avgVarSeg, 1, " s");
+      varPctEl.textContent = `(${formatSigned(avgVarPct, 1, "%")})`;
+
+      if (avgVarSeg > 0.05) {
+        varSegEl.className = "text-2xl sm:text-3xl font-extrabold text-rose-600";
+        varBadgeEl.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700";
+        varBadgeEl.textContent = "Desfavorable";
+      } else if (avgVarSeg < -0.05) {
+        varSegEl.className = "text-2xl sm:text-3xl font-extrabold text-emerald-600";
+        varBadgeEl.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+        varBadgeEl.textContent = "Favorable";
+      } else {
+        varSegEl.className = "text-2xl sm:text-3xl font-extrabold text-slate-900";
+        varBadgeEl.className = "text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700";
+        varBadgeEl.textContent = "En Estándar";
+      }
+
+      document.getElementById("kpiStdAvg").textContent = `${avgStd.toFixed(1)} s`;
+      document.getElementById("kpiRealAvg").textContent = `${avgReal.toFixed(1)} s`;
+      document.getElementById("kpiUnfavCount").textContent = String(unfavCount);
+      document.getElementById("kpiFavCount").textContent = String(favCount);
+      document.getElementById("kpiCountTotal").textContent = `${count} reg.`;
+    }
+
+    function buildDivergentSeries() {
+      const rows = state.filteredRecords;
+      const isPct = state.metricMode === "pct";
+
+      let items = [];
+
+      if (state.groupBy === "record") {
+        items = rows.map(r => ({
+          label: `${r.linea} · ${r.modelo}${r.fecha ? ` (${r.fecha})` : ""}`,
+          value: isPct ? r.varianzaPct : r.varianzaSeg,
+          varianzaSeg: r.varianzaSeg,
+          varianzaPct: r.varianzaPct,
+          tiempoStandard: r.tiempoStandard,
+          tiempoReal: r.tiempoReal
+        }));
+      } else {
+        const field = state.groupBy;
+        const map = new Map();
+
+        for (const r of rows) {
+          const key = r[field] || "Sin Dato";
+          if (!map.has(key)) {
+            map.set(key, {
+              label: key,
+              count: 0,
+              sumStd: 0,
+              sumReal: 0,
+              sumVarSeg: 0,
+              sumVarPct: 0
+            });
+          }
+          const bucket = map.get(key);
+          bucket.count += 1;
+          bucket.sumStd += r.tiempoStandard;
+          bucket.sumReal += r.tiempoReal;
+          bucket.sumVarSeg += r.varianzaSeg;
+          bucket.sumVarPct += r.varianzaPct;
+        }
+
+        items = Array.from(map.values()).map(b => {
+          const avgStd = b.sumStd / b.count;
+          const avgReal = b.sumReal / b.count;
+          const avgVarSeg = b.sumVarSeg / b.count;
+          const avgVarPct = avgStd !== 0 ? (avgVarSeg / avgStd) * 100 : (b.sumVarPct / b.count);
+
+          return {
+            label: `${b.label} (${b.count})`,
+            value: isPct ? avgVarPct : avgVarSeg,
+            varianzaSeg: avgVarSeg,
+            varianzaPct: avgVarPct,
+            tiempoStandard: avgStd,
+            tiempoReal: avgReal
+          };
+        });
+      }
+
+      if (state.sortMode === "absDesc") {
+        items.sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+      } else if (state.sortMode === "desc") {
+        items.sort((a, b) => b.value - a.value);
+      } else if (state.sortMode === "asc") {
+        items.sort((a, b) => a.value - b.value);
+      }
+
+      return items;
+    }
+
+    function renderDivergentChart() {
+      const canvas = document.getElementById("divergentChart");
+      const ctx = canvas.getContext("2d");
+      const series = buildDivergentSeries();
+
+      if (divergentChartInstance) {
+        divergentChartInstance.destroy();
+      }
+
+      const labels = series.map(d => d.label);
+      const values = series.map(d => Number(d.value.toFixed(2)));
+
+      const bgColors = values.map(v => v >= 0 ? "rgba(244, 63, 94, 0.85)" : "rgba(16, 185, 129, 0.85)");
+      const borderColors = values.map(v => v >= 0 ? "rgb(225, 29, 72)" : "rgb(5, 150, 105)");
+
+      const unitLabel = state.metricMode === "pct" ? "Varianza (%)" : "Varianza (Seg)";
+
+      divergentChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: unitLabel,
+            data: values,
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: 1.5,
+            borderRadius: 6,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 350
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: "#0f172a",
+              titleColor: "#f8fafc",
+              bodyColor: "#e2e8f0",
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                afterBody: (tooltipItems) => {
+                  const idx = tooltipItems[0].dataIndex;
+                  const item = series[idx];
+                  if (!item) return [];
+                  const cond = item.varianzaSeg > 0
+                    ? "Sobretiempo (Desfavorable)"
+                    : item.varianzaSeg < 0
+                      ? "Ahorro de tiempo (Favorable)"
+                      : "Igual al estándar";
+                  return [
+                    `Estado: ${cond}`,
+                    `Tiempo Standard: ${item.tiempoStandard.toFixed(1)} s`,
+                    `Tiempo Real Prom.: ${item.tiempoReal.toFixed(1)} s`,
+                    `Varianza: ${formatSigned(item.varianzaSeg, 1, " s")} (${formatSigned(item.varianzaPct, 1, "%")})`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: {
+                color: (context) => context.tick && context.tick.value === 0 ? "#0f172a" : "#e2e8f0",
+                lineWidth: (context) => context.tick && context.tick.value === 0 ? 2.2 : 1
+              },
+              ticks: {
+                color: "#475569",
+                font: { size: 11, weight: "600" },
+                callback: (val) => state.metricMode === "pct" ? `${val}%` : `${val}s`
+              },
+              title: {
+                display: true,
+                text: state.metricMode === "pct"
+                  ? "Desviación Porcentual respecto al Estándar (0%)"
+                  : "Desviación en Segundos respecto al Estándar (0 s)",
+                color: "#334155",
+                font: { size: 12, weight: "700" }
+              }
+            },
+            y: {
+              grid: {
+                display: false
+              },
+              ticks: {
+                color: "#1e293b",
+                font: { size: 11, weight: "600" }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSideLists() {
+      const rows = state.filteredRecords;
+      const bottlenecksEl = document.getElementById("topBottlenecksList");
+      const savingsEl = document.getElementById("topSavingsList");
+
+      const bottlenecks = [...rows]
+        .filter(r => r.varianzaSeg > 0)
+        .sort((a, b) => b.varianzaSeg - a.varianzaSeg)
+        .slice(0, 4);
+
+      const savings = [...rows]
+        .filter(r => r.varianzaSeg < 0)
+        .sort((a, b) => a.varianzaSeg - b.varianzaSeg)
+        .slice(0, 4);
+
+      if (bottlenecks.length === 0) {
+        bottlenecksEl.innerHTML = `<li class="text-xs text-slate-400 italic py-2">Sin registros con sobretiempo en el filtro actual.</li>`;
+      } else {
+        bottlenecksEl.innerHTML = bottlenecks.map(r => `
+          <li class="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/70 border border-rose-100">
+            <div class="min-w-0 pr-2">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.linea)} · ${escapeHtml(r.modelo)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(r.mes)}${r.fecha ? ` · ${escapeHtml(r.fecha)}` : ""} (Std ${r.tiempoStandard}s → Real ${r.tiempoReal}s)</p>
+            </div>
+            <span class="text-xs font-extrabold text-rose-700 bg-rose-100 px-2.5 py-1 rounded-lg shrink-0">
+              ${formatSigned(r.varianzaSeg, 1, "s")}
+            </span>
+          </li>
+        `).join("");
+      }
+
+      if (savings.length === 0) {
+        savingsEl.innerHTML = `<li class="text-xs text-slate-400 italic py-2">Sin registros con ahorro de tiempo en el filtro actual.</li>`;
+      } else {
+        savingsEl.innerHTML = savings.map(r => `
+          <li class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+            <div class="min-w-0 pr-2">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.linea)} · ${escapeHtml(r.modelo)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(r.mes)}${r.fecha ? ` · ${escapeHtml(r.fecha)}` : ""} (Std ${r.tiempoStandard}s → Real ${r.tiempoReal}s)</p>
+            </div>
+            <span class="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg shrink-0">
+              ${formatSigned(r.varianzaSeg, 1, "s")}
+            </span>
+          </li>
+        `).join("");
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("bd1TableBody");
+      const rows = state.filteredRecords;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-500">
+              No hay registros que coincidan con los filtros seleccionados.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const isOver = r.varianzaSeg > 0;
+        const isUnder = r.varianzaSeg < 0;
+
+        const varColorClass = isOver
+          ? "text-rose-700 font-bold"
+          : isUnder
+            ? "text-emerald-700 font-bold"
+            : "text-slate-600 font-semibold";
+
+        const badgeHtml = isOver
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">+ Sobretiempo</span>`
+          : isUnder
+            ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">− Ahorro</span>`
+            : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">= Estándar</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition-colors">
+            <td class="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(r.linea)}</td>
+            <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${escapeHtml(r.mes)}</td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(r.fecha || "-")}</td>
+            <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(r.modelo)}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-700 whitespace-nowrap">${r.tiempoStandard.toFixed(1)}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-900 font-semibold whitespace-nowrap">${r.tiempoReal.toFixed(1)}</td>
+            <td class="px-4 py-3 text-right font-mono whitespace-nowrap ${varColorClass}">${formatSigned(r.varianzaSeg, 1)}</td>
+            <td class="px-4 py-3 text-right font-mono whitespace-nowrap ${varColorClass}">${formatSigned(r.varianzaPct, 1, "%")}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">${badgeHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function loadSampleData() {
+      const headers = ["Linea", "Mes", "Fecha", "Modelo", "Tiempo Standard (Seg)", "Tiempo Real Promedio (Seg)", "Varianza %"];
+      const matrix = [headers, ...SAMPLE_BD1_ROWS];
+      state.rawRecords = normalizeRowsFromMatrix(matrix, 1);
+      updateSourceBadge("Datos de Muestra (BD1)", "sample");
+      populateFilters();
+      applyFilters();
+      showBanner("info", `Datos restaurados: mostrando ${state.rawRecords.length} registros de muestra de la hoja "BD1".`);
+    }
+
+    function exportFilteredCsv() {
+      const headers = [
+        "Linea",
+        "Mes",
+        "Fecha",
+        "Modelo",
+        "Tiempo Standard (Seg)",
+        "Tiempo Real Promedio (Seg)",
+        "Varianza (Seg)",
+        "Varianza %"
+      ];
+      const lines = [
+        headers.join(","),
+        ...state.filteredRecords.map(r => [
+          `"${r.linea.replace(/"/g, '""')}"`,
+          `"${r.mes.replace(/"/g, '""')}"`,
+          `"${(r.fecha || "").replace(/"/g, '""')}"`,
+          `"${r.modelo.replace(/"/g, '""')}"`,
+          r.tiempoStandard.toFixed(2),
+          r.tiempoReal.toFixed(2),
+          r.varianzaSeg.toFixed(2),
+          r.varianzaPct.toFixed(2)
+        ].join(","))
+      ];
+
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "varianza_tiempo_estandar_BD1.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("closeBannerBtn").addEventListener("click", () => {
+        document.getElementById("statusBanner").classList.add("hidden");
+      });
+
+      const csvFileInput = document.getElementById("csvFileInput");
+      document.getElementById("uploadCsvBtn").addEventListener("click", () => {
+        csvFileInput.click();
+      });
+
+      document.getElementById("loadSampleBtn").addEventListener("click", loadSampleData);
+      document.getElementById("exportCsvBtn").addEventListener("click", exportFilteredCsv);
+
+      csvFileInput.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const matrix = parseDelimitedText(String(ev.target?.result || ""));
+          const records = normalizeRowsFromMatrix(matrix, 1);
+          if (records.length === 0) {
+            showBanner("error", "El archivo CSV no contiene registros válidos a partir de la Fila 1.");
+            e.target.value = "";
+            return;
+          }
+          state.rawRecords = records;
+          updateSourceBadge(`${file.name} (BD1)`, "live");
+          populateFilters();
+          applyFilters();
+          showBanner("success", `Archivo "${file.name}" cargado: ${records.length} registros procesados.`);
+          e.target.value = "";
+        };
+        reader.readAsText(file, "UTF-8");
+      });
+
+      document.getElementById("filterLinea").addEventListener("change", (e) => {
+        state.filters.linea = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterMes").addEventListener("change", (e) => {
+        state.filters.mes = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterModelo").addEventListener("change", (e) => {
+        state.filters.modelo = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("filterEstado").addEventListener("change", (e) => {
+        state.filters.estado = e.target.value;
+        applyFilters();
+      });
+      document.getElementById("tableSearchInput").addEventListener("input", (e) => {
+        state.filters.search = e.target.value;
+        applyFilters();
+      });
+
+      document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        state.filters = { linea: "ALL", mes: "ALL", modelo: "ALL", estado: "ALL", search: "" };
+        document.getElementById("filterLinea").value = "ALL";
+        document.getElementById("filterMes").value = "ALL";
+        document.getElementById("filterModelo").value = "ALL";
+        document.getElementById("filterEstado").value = "ALL";
+        document.getElementById("tableSearchInput").value = "";
+        applyFilters();
+      });
+
+      const setMetric = (mode) => {
+        state.metricMode = mode;
+        const segBtn = document.getElementById("metricSegBtn");
+        const pctBtn = document.getElementById("metricPctBtn");
+        if (mode === "seg") {
+          segBtn.className = "metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+          pctBtn.className = "metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+        } else {
+          pctBtn.className = "metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition";
+          segBtn.className = "metric-toggle px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition";
+        }
+        renderDivergentChart();
+      };
+
+      document.getElementById("metricSegBtn").addEventListener("click", () => setMetric("seg"));
+      document.getElementById("metricPctBtn").addEventListener("click", () => setMetric("pct"));
+
+      document.getElementById("groupBySelect").addEventListener("change", (e) => {
+        state.groupBy = e.target.value;
+        renderDivergentChart();
+      });
+
+      document.getElementById("sortDivergentBtn").addEventListener("click", (e) => {
+        if (state.sortMode === "absDesc") {
+          state.sortMode = "desc";
+          e.target.textContent = "Ordenar: Mayor sobretiempo a ahorro";
+        } else if (state.sortMode === "desc") {
+          state.sortMode = "asc";
+          e.target.textContent = "Ordenar: Mayor ahorro a sobretiempo";
+        } else {
+          state.sortMode = "absDesc";
+          e.target.textContent = "Ordenar: Mayor a menor desvío";
+        }
+        renderDivergentChart();
+      });
+
+      loadSampleData();
+      document.getElementById("statusBanner").classList.add("hidden");
+    });
+  </script>
+</body>
+</html>

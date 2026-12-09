@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary: #bec2ff;
+  --color-primary-container: #7a85ff;
+  --color-secondary: #50d8e9;
+  --color-tertiary: #ffb689;
+  --color-background: #131314;
+  --color-surface: #131314;
+  --color-surface-container-low: #1c1b1d;
+  --color-surface-container: #201f21;
+  --color-on-surface: #e5e2e3;
+  --color-on-surface-variant: #c6c5d8;
+  --color-outline: #8f8fa1;
+  --color-outline-variant: #454655;
+  --color-custom-bg: #070708;
+  --color-custom-divider: #232426;
+  --color-custom-card-bg: #101112;
+  --color-custom-sidebar: #0d0e0f;
+  --color-custom-panel: #111214;
+  --color-custom-text-muted: #9A9DA3;
+  --color-custom-btn-primary: #5E6BFF;
+  --color-custom-btn-text: #F0F1F2;
+  --color-custom-divider-light: #1B1C1E;
+
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #070708;
+    color: #e5e2e3;
+    font-family: var(--font-sans);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.dot-pattern {
+  background-image: radial-gradient(#232426 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.glass-panel {
+  background: rgba(16, 17, 18, 0.8);
+  backdrop-filter: blur(20px);
+}
+
+.inner-glow {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

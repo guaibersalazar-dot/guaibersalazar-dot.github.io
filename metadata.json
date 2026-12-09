@@ -1,0 +1,6 @@
+{
+  "name": "Romer",
+  "description": "The command dashboard for focused teams. Turn scattered signals, approvals, and operating data into one calm dashboard for leadership teams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

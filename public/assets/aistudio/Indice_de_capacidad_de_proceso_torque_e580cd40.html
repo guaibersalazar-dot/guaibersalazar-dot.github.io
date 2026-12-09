@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capacidad de Proceso de Torque | Histograma SPC y Curva Normal</title>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Encabezado superior en flujo normal (no fijo) con botones a los lados -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-400 shrink-0">
+          <!-- Icono SVG de llave dinamométrica / control de torque -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
+          </svg>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Índice de Capacidad de Proceso ( Torque )
+          </h1>
+          <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+            Datos de Muestra (Nm)
+          </span>
+        </div>
+      </div>
+
+      <!-- Botones de acción a los lados del título -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <span>Cargar CSV</span>
+          <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+        </label>
+
+        <button id="downloadSampleCsvBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Descargar CSV Ejemplo
+        </button>
+
+        <button id="resetSampleBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Restaurar Muestra
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Banner de notificación -->
+    <div id="statusBanner" class="hidden rounded-2xl p-4 border text-sm flex items-start justify-between gap-3 transition-all" role="alert">
+      <div class="flex items-start gap-3">
+        <span id="statusIcon" class="mt-0.5 shrink-0"></span>
+        <div id="statusMessage" class="font-medium"></div>
+      </div>
+      <button id="closeBannerBtn" type="button" class="text-xs font-semibold opacity-75 hover:opacity-100 px-2 py-1 rounded-lg">
+        Cerrar
+      </button>
+    </div>
+
+    <!-- Controles Interactivos: Punto de Torque, LSL, Nominal, USL y Tamaño de Subgrupo -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Parámetros de Especificación</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button id="clearFiltersBtn" type="button" class="text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline px-1">
+            Limpiar filtros
+          </button>
+          <span id="activeSourceText" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+            Fuente: Muestra precargada (9 col. · Nm)
+          </span>
+        </div>
+      </div>
+
+      <!-- Fila 1: Filtros de Punto de Torque, Modelo, Mes y Línea -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="torquePointSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Punto de Torque
+          </label>
+          <select id="torquePointSelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></select>
+        </div>
+
+        <div>
+          <label for="filterModelo" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Modelo
+          </label>
+          <select id="filterModelo" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="ALL">Todos los Modelos</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterMes" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Mes
+          </label>
+          <select id="filterMes" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="ALL">Todos los Meses</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterLinea" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Línea
+          </label>
+          <select id="filterLinea" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="ALL">Todas las Líneas</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Fila 2: Especificaciones LSL, Nominal y USL -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+        <div>
+          <label for="lslInput" class="block text-xs font-bold uppercase tracking-wider text-rose-700 mb-1.5">
+            LSL (Mín. Nm)
+          </label>
+          <input id="lslInput" type="number" step="0.01" class="w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-rose-500 outline-none" />
+        </div>
+
+        <div>
+          <label for="nominalInput" class="block text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1.5">
+            Nominal Obj. (Nm)
+          </label>
+          <input id="nominalInput" type="number" step="0.01" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none" />
+        </div>
+
+        <div>
+          <label for="uslInput" class="block text-xs font-bold uppercase tracking-wider text-rose-700 mb-1.5">
+            USL (Máx. Nm)
+          </label>
+          <input id="uslInput" type="number" step="0.01" class="w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-rose-500 outline-none" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Tarjetas KPI: X̄, σ_within, σ_overall, Cp, Cpk, Pp, Ppk y % Fuera de Especificación -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3.5">
+      <!-- Media (X̄) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Media (X̄)</span>
+        <div id="kpiMean" class="mt-2 text-xl font-extrabold text-slate-900 font-mono">0.00</div>
+        <p id="kpiMeanSub" class="text-[11px] text-slate-500 mt-1">Nm</p>
+      </div>
+
+      <!-- σ_within -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">σ_within</span>
+        <div id="kpiSigmaWithin" class="mt-2 text-xl font-extrabold text-sky-700 font-mono">0.000</div>
+        <p class="text-[11px] text-slate-500 mt-1">Corto plazo</p>
+      </div>
+
+      <!-- σ_overall -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-violet-700">σ_overall</span>
+        <div id="kpiSigmaOverall" class="mt-2 text-xl font-extrabold text-violet-700 font-mono">0.000</div>
+        <p class="text-[11px] text-slate-500 mt-1">Largo plazo</p>
+      </div>
+
+      <!-- Cp -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cp</span>
+        <div id="kpiCp" class="mt-2 text-xl font-extrabold text-slate-900 font-mono">0.00</div>
+        <p class="text-[11px] text-slate-500 mt-1">Potencial</p>
+      </div>
+
+      <!-- Cpk -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Cpk</span>
+        <div id="kpiCpk" class="mt-2 text-xl font-extrabold text-sky-700 font-mono">0.00</div>
+        <p class="text-[11px] text-slate-500 mt-1">Corto plazo</p>
+      </div>
+
+      <!-- Pp -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pp</span>
+        <div id="kpiPp" class="mt-2 text-xl font-extrabold text-slate-900 font-mono">0.00</div>
+        <p class="text-[11px] text-slate-500 mt-1">Desempeño</p>
+      </div>
+
+      <!-- Ppk -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-violet-700">Ppk</span>
+        <div id="kpiPpk" class="mt-2 text-xl font-extrabold text-violet-700 font-mono">0.00</div>
+        <p class="text-[11px] text-slate-500 mt-1">Largo plazo</p>
+      </div>
+
+      <!-- % Fuera de Especificación -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">% Fuera Spec</span>
+        <div id="kpiOosPct" class="mt-2 text-xl font-extrabold text-slate-900 font-mono">0.00%</div>
+        <p id="kpiOosPpm" class="text-[11px] text-slate-500 mt-1">0 PPM</p>
+      </div>
+    </section>
+
+    <!-- Gráfico Principal + Panel de Diagnóstico Automático de Ingeniería -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <!-- Histograma de Capacidad con Curva Normal (8 columnas) -->
+      <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 id="chartTitle" class="text-base sm:text-lg font-bold text-slate-900">
+              Histograma de Capacidad con Curva Normal
+            </h2>
+            <p id="chartSubtitle" class="text-xs text-slate-500 mt-0.5">
+              Frecuencia en Nm · Límites LSL, Nominal, USL · Curva continua (Cpk) y curva punteada (Ppk)
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="binsSelect" class="text-xs font-semibold text-slate-600">Intervalos:</label>
+            <select id="binsSelect" class="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="auto" selected>Automático</option>
+              <option value="6">6 barras</option>
+              <option value="8">8 barras</option>
+              <option value="10">10 barras</option>
+              <option value="12">12 barras</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Leyenda visual -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-xs font-medium text-slate-700">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded-sm bg-slate-500/35 border border-slate-600 inline-block"></span>
+            Frecuencia (Nm)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-4 h-0.5 bg-rose-600 inline-block"></span>
+            LSL / USL
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-4 border-t-2 border-dashed border-indigo-700 inline-block"></span>
+            Nominal
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-4 h-0.5 bg-sky-600 inline-block"></span>
+            Corto plazo / Cpk (Continua)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-4 border-t-2 border-dotted border-violet-700 inline-block"></span>
+            Largo plazo / Ppk (Punteada)
+          </span>
+        </div>
+
+        <div class="relative flex-1 min-h-[380px] sm:min-h-[430px] w-full">
+          <canvas id="capabilityCanvas"></canvas>
+          <div id="chartTooltip" class="pointer-events-none hidden absolute z-20 rounded-xl bg-slate-900/95 text-white text-xs px-3 py-2.5 shadow-xl border border-slate-700 max-w-xs"></div>
+        </div>
+      </div>
+
+      <!-- Panel de Diagnóstico Automático de Ingeniería (4 columnas) -->
+      <div class="xl:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">
+              Diagnóstico Automático de Ingeniería
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Evaluación de calibración y dispersión del proceso de torque
+            </p>
+          </div>
+
+          <!-- Diagnóstico 1: Calibración -->
+          <div id="calibrationCard" class="rounded-xl border p-4 space-y-1.5 bg-slate-50 border-slate-200">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wide text-slate-700">Calibración / Centrado</span>
+              <span id="calibrationBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800">--</span>
+            </div>
+            <p id="calibrationDesc" class="text-xs text-slate-700 leading-relaxed"></p>
+          </div>
+
+          <!-- Diagnóstico 2: Dispersión / Desgaste / Variación -->
+          <div id="dispersionCard" class="rounded-xl border p-4 space-y-1.5 bg-slate-50 border-slate-200">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wide text-slate-700">Dispersión / Desgaste / Variación</span>
+              <span id="dispersionBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800">--</span>
+            </div>
+            <p id="dispersionDesc" class="text-xs text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabla compacta de mediciones filtradas -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Mediciones Filtradas — NOMINAL ( REAL )</h2>
+        </div>
+        <span id="tableBadgeCount" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700 self-start sm:self-auto">0 registros</span>
+      </div>
+      <div class="overflow-x-auto max-h-72">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider sticky top-0">
+            <tr>
+              <th class="px-4 py-3 whitespace-nowrap">#</th>
+              <th class="px-4 py-3 whitespace-nowrap">Punto de Torque</th>
+              <th class="px-4 py-3 whitespace-nowrap">Línea</th>
+              <th class="px-4 py-3 whitespace-nowrap">Mes</th>
+              <th class="px-4 py-3 whitespace-nowrap">Fecha</th>
+              <th class="px-4 py-3 whitespace-nowrap">Modelo</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Real (Nm)</th>
+              <th class="px-4 py-3 whitespace-nowrap text-right">Desv. vs Nominal</th>
+              <th class="px-4 py-3 whitespace-nowrap text-center">Estado Spec</th>
+            </tr>
+          </thead>
+          <tbody id="readingsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Datos realistas de muestra con el formato de 9 columnas:
+     * PUNTO DE TORQUE | Linea | Mes | Fecha | Modelo | LSL (MIN . NM) | NOMINAL ( OBJ. NM) | USL (MAX. NM) | NOMINAL ( REAL )
+     */
+    const SAMPLE_DATA = [
+      // Eje Delantero - Modelo Alpha-X1
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-05", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 84.8 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-08", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.2 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-12", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 84.7 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-16", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.4 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Febrero", fecha: "2026-02-04", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.1 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Febrero", fecha: "2026-02-11", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 84.9 },
+      { punto: "Eje Delantero", linea: "Línea 2", mes: "Febrero", fecha: "2026-02-18", modelo: "Beta-Z2", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.5 },
+      { punto: "Eje Delantero", linea: "Línea 2", mes: "Febrero", fecha: "2026-02-24", modelo: "Beta-Z2", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 84.6 },
+      { punto: "Eje Delantero", linea: "Línea 2", mes: "Marzo", fecha: "2026-03-03", modelo: "Beta-Z2", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.3 },
+      { punto: "Eje Delantero", linea: "Línea 2", mes: "Marzo", fecha: "2026-03-10", modelo: "Beta-Z2", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.0 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-15", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 84.8 },
+      { punto: "Eje Delantero", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-21", modelo: "Alpha-X1", lsl: 80.0, nominal: 85.0, usl: 90.0, real: 85.2 },
+
+      // Eje Trasero - Desplazamiento y deriva entre meses/líneas
+      { punto: "Eje Trasero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-06", modelo: "Alpha-X1", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 96.4 },
+      { punto: "Eje Trasero", linea: "Línea 1", mes: "Enero", fecha: "2026-01-13", modelo: "Alpha-X1", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 96.7 },
+      { punto: "Eje Trasero", linea: "Línea 1", mes: "Febrero", fecha: "2026-02-05", modelo: "Alpha-X1", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 97.6 },
+      { punto: "Eje Trasero", linea: "Línea 1", mes: "Febrero", fecha: "2026-02-14", modelo: "Alpha-X1", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 98.0 },
+      { punto: "Eje Trasero", linea: "Línea 2", mes: "Febrero", fecha: "2026-02-20", modelo: "Beta-Z2", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 98.4 },
+      { punto: "Eje Trasero", linea: "Línea 2", mes: "Marzo", fecha: "2026-03-04", modelo: "Beta-Z2", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 99.2 },
+      { punto: "Eje Trasero", linea: "Línea 2", mes: "Marzo", fecha: "2026-03-11", modelo: "Beta-Z2", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 99.6 },
+      { punto: "Eje Trasero", linea: "Línea 2", mes: "Marzo", fecha: "2026-03-19", modelo: "Beta-Z2", lsl: 90.0, nominal: 95.0, usl: 100.0, real: 100.2 },
+
+      // Horquilla - Alta dispersión
+      { punto: "Horquilla", linea: "Línea 2", mes: "Enero", fecha: "2026-01-07", modelo: "Gamma-K9", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 41.5 },
+      { punto: "Horquilla", linea: "Línea 2", mes: "Enero", fecha: "2026-01-15", modelo: "Gamma-K9", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 48.4 },
+      { punto: "Horquilla", linea: "Línea 2", mes: "Febrero", fecha: "2026-02-07", modelo: "Gamma-K9", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 43.2 },
+      { punto: "Horquilla", linea: "Línea 2", mes: "Febrero", fecha: "2026-02-16", modelo: "Gamma-K9", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 49.1 },
+      { punto: "Horquilla", linea: "Línea 3", mes: "Marzo", fecha: "2026-03-06", modelo: "Alpha-X1", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 39.6 },
+      { punto: "Horquilla", linea: "Línea 3", mes: "Marzo", fecha: "2026-03-14", modelo: "Alpha-X1", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 47.8 },
+      { punto: "Horquilla", linea: "Línea 3", mes: "Marzo", fecha: "2026-03-22", modelo: "Alpha-X1", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 44.0 },
+      { punto: "Horquilla", linea: "Línea 3", mes: "Marzo", fecha: "2026-03-27", modelo: "Alpha-X1", lsl: 40.0, nominal: 45.0, usl: 50.0, real: 46.7 },
+
+      // Motor - Alta capacidad y centrado
+      { punto: "Motor", linea: "Línea 3", mes: "Enero", fecha: "2026-01-09", modelo: "Gamma-K9", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 31.96 },
+      { punto: "Motor", linea: "Línea 3", mes: "Enero", fecha: "2026-01-17", modelo: "Gamma-K9", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 32.05 },
+      { punto: "Motor", linea: "Línea 3", mes: "Febrero", fecha: "2026-02-06", modelo: "Gamma-K9", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 31.92 },
+      { punto: "Motor", linea: "Línea 3", mes: "Febrero", fecha: "2026-02-15", modelo: "Gamma-K9", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 32.08 },
+      { punto: "Motor", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-05", modelo: "Alpha-X1", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 32.01 },
+      { punto: "Motor", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-13", modelo: "Alpha-X1", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 31.98 },
+      { punto: "Motor", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-20", modelo: "Alpha-X1", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 32.04 },
+      { punto: "Motor", linea: "Línea 1", mes: "Marzo", fecha: "2026-03-26", modelo: "Alpha-X1", lsl: 30.0, nominal: 32.0, usl: 34.0, real: 31.95 }
+    ];
+
+    const state = {
+      rows: [],
+      selectedPoint: "Eje Delantero",
+      filters: {
+        modelo: "ALL",
+        mes: "ALL",
+        linea: "ALL"
+      },
+      customSpecsByPoint: {}, // Permite override manual por punto si el usuario edita LSL/Nominal/USL
+      binsMode: "auto",
+      geometry: null
+    };
+
+    function parseNum(v) {
+      if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
+      if (v === null || v === undefined) return NaN;
+      const cleaned = String(v).trim().replace(",", ".");
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showBanner(type, message) {
+      const banner = document.getElementById("statusBanner");
+      const icon = document.getElementById("statusIcon");
+      const msg = document.getElementById("statusMessage");
+      banner.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "text-emerald-900", "bg-rose-50", "border-rose-200", "text-rose-900");
+
+      if (type === "success") {
+        banner.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      } else {
+        banner.classList.add("bg-rose-50", "border-rose-200", "text-rose-900");
+        icon.innerHTML = `<svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+      }
+      msg.textContent = message;
+    }
+
+    /**
+     * Parsea CSV/TSV con el formato exacto de 9 columnas:
+     * PUNTO DE TORQUE | Linea | Mes | Fecha | Modelo | LSL (MIN . NM) | NOMINAL ( OBJ. NM) | USL (MAX. NM) | NOMINAL ( REAL )
+     */
+    function parseCsv(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+
+      const first = lines[0];
+      const tabCount = (first.match(/\t/g) || []).length;
+      const semiCount = (first.match(/;/g) || []).length;
+      const commaCount = (first.match(/,/g) || []).length;
+
+      let delimiter = ",";
+      if (tabCount >= semiCount && tabCount >= commaCount && tabCount > 0) delimiter = "\t";
+      else if (semiCount > commaCount) delimiter = ";";
+
+      const matrix = lines.map(line => {
+        const cols = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === delimiter && !inQuotes) {
+            cols.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      });
+
+      const normHeader = (h) => String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const headers = matrix[0].map(normHeader);
+
+      const findCol = (candidates, fallback) => {
+        for (const c of candidates) {
+          const idx = headers.findIndex(h => h.includes(c));
+          if (idx !== -1) return idx;
+        }
+        return fallback;
+      };
+
+      const idxPunto = findCol(["puntodetorque", "punto", "torque"], 0);
+      const idxLinea = findCol(["linea"], 1);
+      const idxMes = findCol(["mes"], 2);
+      const idxFecha = findCol(["fecha"], 3);
+      const idxModelo = findCol(["modelo"], 4);
+      const idxLsl = findCol(["lsl", "min"], 5);
+      const idxNominal = findCol(["nominalobj", "obj", "objetivo"], 6);
+      const idxUsl = findCol(["usl", "max"], 7);
+      const idxReal = findCol(["nominalreal", "real", "medicion", "medición", "valor"], 8);
+
+      const parsed = [];
+      for (let r = 1; r < matrix.length; r++) {
+        const row = matrix[r];
+        if (!row || row.every(c => c === "")) continue;
+
+        const realVal = parseNum(row[idxReal]);
+        if (!Number.isFinite(realVal)) continue;
+
+        const punto = String(row[idxPunto] || "Punto Principal").trim() || "Punto Principal";
+        const linea = String(row[idxLinea] || "Sin Línea").trim() || "Sin Línea";
+        const mes = String(row[idxMes] || "Sin Mes").trim() || "Sin Mes";
+        const fecha = String(row[idxFecha] || "").trim();
+        const modelo = String(row[idxModelo] || "Sin Modelo").trim() || "Sin Modelo";
+
+        const lslVal = parseNum(row[idxLsl]);
+        const nomVal = parseNum(row[idxNominal]);
+        const uslVal = parseNum(row[idxUsl]);
+
+        parsed.push({
+          punto,
+          linea,
+          mes,
+          fecha,
+          modelo,
+          lsl: Number.isFinite(lslVal) ? lslVal : null,
+          nominal: Number.isFinite(nomVal) ? nomVal : null,
+          usl: Number.isFinite(uslVal) ? uslVal : null,
+          real: realVal
+        });
+      }
+
+      return parsed;
+    }
+
+    /**
+     * Ordena cronológicamente por Fecha (si existe) manteniendo el orden original en empates,
+     * y calcula:
+     * - σ_within (corto plazo): a partir de rangos móviles sucesivos MR_i = |x_{i+1} - x_i|,
+     *   estimador σ_within = MR_promedio / d2, con d2 = 1.128 (subgrupo n = 2).
+     * - σ_overall (largo plazo): desviación estándar muestral global de las lecturas filtradas.
+     */
+    function computeProcessStats(items) {
+      const n = items.length;
+      if (n === 0) {
+        return {
+          sortedItems: [],
+          mean: 0,
+          sigmaWithin: 0,
+          sigmaOverall: 0,
+          min: 0,
+          max: 0,
+          movingRangesCount: 0
+        };
+      }
+
+      const sortedItems = items
+        .map((it, idx) => ({ ...it, _origIdx: idx, _ts: Date.parse(it.fecha) }))
+        .sort((a, b) => {
+          const aValid = Number.isFinite(a._ts);
+          const bValid = Number.isFinite(b._ts);
+          if (aValid && bValid && a._ts !== b._ts) return a._ts - b._ts;
+          return a._origIdx - b._origIdx;
+        });
+
+      const values = sortedItems.map(i => i.real);
+      const mean = values.reduce((a, b) => a + b, 0) / n;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+
+      // Largo plazo (overall): desviación muestral total
+      const ssOverall = values.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
+      const sigmaOverall = n > 1 ? Math.sqrt(ssOverall / (n - 1)) : 0;
+
+      // Corto plazo (within): rangos móviles sucesivos MR / d2 (d2 = 1.128 para n = 2)
+      const d2 = 1.128;
+      let mrSum = 0;
+      let mrCount = 0;
+      for (let i = 1; i < values.length; i++) {
+        mrSum += Math.abs(values[i] - values[i - 1]);
+        mrCount += 1;
+      }
+
+      const sigmaWithin = mrCount > 0 ? (mrSum / mrCount) / d2 : sigmaOverall;
+
+      return {
+        sortedItems,
+        mean,
+        sigmaWithin,
+        sigmaOverall,
+        min,
+        max,
+        movingRangesCount: mrCount
+      };
+    }
+
+    function normalPdf(x, mean, sigma) {
+      if (!(sigma > 0)) return 0;
+      const z = (x - mean) / sigma;
+      return (1 / (sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * z * z);
+    }
+
+    function populateFilterSelects(preferredPoint = null) {
+      const points = [...new Set(state.rows.map(r => r.punto))];
+      const pointSelect = document.getElementById("torquePointSelect");
+
+      if (points.length === 0) {
+        pointSelect.innerHTML = `<option value="">Sin puntos de torque</option>`;
+        state.selectedPoint = "";
+      } else {
+        pointSelect.innerHTML = points.map(pt => `<option value="${escapeHtml(pt)}">${escapeHtml(pt)}</option>`).join("");
+        const chosen = preferredPoint && points.includes(preferredPoint)
+          ? preferredPoint
+          : (points.includes(state.selectedPoint) ? state.selectedPoint : points[0]);
+        state.selectedPoint = chosen;
+        pointSelect.value = chosen;
+      }
+
+      // Poblar filtros de Modelo, Mes y Línea según los registros del punto seleccionado
+      const pointRows = state.rows.filter(r => !state.selectedPoint || r.punto === state.selectedPoint);
+
+      const fillFilter = (selectId, values, allLabel, currentVal) => {
+        const sel = document.getElementById(selectId);
+        const unique = [...new Set(values.filter(v => v && v.trim() !== ""))];
+        sel.innerHTML = `<option value="ALL">${allLabel}</option>` +
+          unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+        sel.value = unique.includes(currentVal) ? currentVal : "ALL";
+        return sel.value;
+      };
+
+      state.filters.modelo = fillFilter("filterModelo", pointRows.map(r => r.modelo), "Todos los Modelos", state.filters.modelo);
+      state.filters.mes = fillFilter("filterMes", pointRows.map(r => r.mes), "Todos los Meses", state.filters.mes);
+      state.filters.linea = fillFilter("filterLinea", pointRows.map(r => r.linea), "Todas las Líneas", state.filters.linea);
+    }
+
+    function getFilteredRows() {
+      return state.rows.filter(r => {
+        if (state.selectedPoint && r.punto !== state.selectedPoint) return false;
+        if (state.filters.modelo !== "ALL" && r.modelo !== state.filters.modelo) return false;
+        if (state.filters.mes !== "ALL" && r.mes !== state.filters.mes) return false;
+        if (state.filters.linea !== "ALL" && r.linea !== state.filters.linea) return false;
+        return true;
+      });
+    }
+
+    function resolveSpecsForFiltered(filteredItems) {
+      const pt = state.selectedPoint;
+      if (pt && state.customSpecsByPoint[pt]) {
+        return state.customSpecsByPoint[pt];
+      }
+
+      const sourceItems = filteredItems.length > 0
+        ? filteredItems
+        : state.rows.filter(r => !pt || r.punto === pt);
+
+      const ref = sourceItems.find(r => r.lsl !== null && r.usl !== null);
+      if (ref) {
+        const nom = ref.nominal !== null ? ref.nominal : (ref.lsl + ref.usl) / 2;
+        return { lsl: ref.lsl, nominal: nom, usl: ref.usl };
+      }
+
+      const vals = sourceItems.map(r => r.real);
+      if (vals.length > 0) {
+        const minV = Math.min(...vals);
+        const maxV = Math.max(...vals);
+        const midV = (minV + maxV) / 2;
+        const spanV = Math.max(maxV - minV, 1);
+        return {
+          lsl: Number((midV - spanV * 0.75).toFixed(2)),
+          nominal: Number(midV.toFixed(2)),
+          usl: Number((midV + spanV * 0.75).toFixed(2))
+        };
+      }
+
+      return { lsl: 0, nominal: 0, usl: 10 };
+    }
+
+    function syncSpecInputs(spec) {
+      document.getElementById("lslInput").value = spec.lsl;
+      document.getElementById("nominalInput").value = spec.nominal;
+      document.getElementById("uslInput").value = spec.usl;
+    }
+
+    function renderDashboard(shouldSyncInputs = true) {
+      const filtered = getFilteredRows();
+      const spec = resolveSpecsForFiltered(filtered);
+      if (shouldSyncInputs) {
+        syncSpecInputs(spec);
+      }
+
+      const { lsl, nominal, usl } = spec;
+      const stats = computeProcessStats(filtered);
+      const n = filtered.length;
+      const tol = usl - lsl;
+
+      // Corto plazo (within): Cp y Cpk
+      const cp = stats.sigmaWithin > 0 && tol > 0 ? tol / (6 * stats.sigmaWithin) : 0;
+      const cpl = stats.sigmaWithin > 0 ? (stats.mean - lsl) / (3 * stats.sigmaWithin) : 0;
+      const cpu = stats.sigmaWithin > 0 ? (usl - stats.mean) / (3 * stats.sigmaWithin) : 0;
+      const cpk = Math.min(cpl, cpu);
+
+      // Largo plazo (overall): Pp y Ppk
+      const pp = stats.sigmaOverall > 0 && tol > 0 ? tol / (6 * stats.sigmaOverall) : 0;
+      const ppl = stats.sigmaOverall > 0 ? (stats.mean - lsl) / (3 * stats.sigmaOverall) : 0;
+      const ppu = stats.sigmaOverall > 0 ? (usl - stats.mean) / (3 * stats.sigmaOverall) : 0;
+      const ppk = Math.min(ppl, ppu);
+
+      // % Fuera de especificación y PPM
+      const oosCount = filtered.filter(i => i.real < lsl || i.real > usl).length;
+      const oosPct = n > 0 ? (oosCount / n) * 100 : 0;
+      const ppm = n > 0 ? Math.round((oosCount / n) * 1000000) : 0;
+
+      // Actualizar KPIs
+      document.getElementById("kpiMean").textContent = n > 0 ? stats.mean.toFixed(2) : "0.00";
+      document.getElementById("kpiMeanSub").textContent = `Nom: ${nominal.toFixed(2)} Nm`;
+      document.getElementById("kpiSigmaWithin").textContent = stats.sigmaWithin.toFixed(3);
+      document.getElementById("kpiSigmaOverall").textContent = stats.sigmaOverall.toFixed(3);
+      document.getElementById("kpiCp").textContent = cp.toFixed(2);
+      document.getElementById("kpiCpk").textContent = cpk.toFixed(2);
+      document.getElementById("kpiPp").textContent = pp.toFixed(2);
+      document.getElementById("kpiPpk").textContent = ppk.toFixed(2);
+
+      const oosEl = document.getElementById("kpiOosPct");
+      oosEl.textContent = `${oosPct.toFixed(2)}%`;
+      oosEl.className = oosCount > 0
+        ? "mt-2 text-xl font-extrabold text-rose-600 font-mono"
+        : "mt-2 text-xl font-extrabold text-emerald-600 font-mono";
+      document.getElementById("kpiOosPpm").textContent = `${oosCount}/${n} (${ppm.toLocaleString("es-ES")} PPM)`;
+
+      // Títulos y resumen
+      const filterTags = [
+        state.filters.modelo !== "ALL" ? `Modelo: ${state.filters.modelo}` : null,
+        state.filters.mes !== "ALL" ? `Mes: ${state.filters.mes}` : null,
+        state.filters.linea !== "ALL" ? `Línea: ${state.filters.linea}` : null
+      ].filter(Boolean);
+
+      document.getElementById("chartTitle").textContent = `Histograma de Capacidad — ${state.selectedPoint || "Sin Punto"}`;
+      document.getElementById("chartSubtitle").textContent = filterTags.length > 0
+        ? `Filtros activos: ${filterTags.join(" · ")} · LSL ${lsl} | Nominal ${nominal} | USL ${usl} Nm`
+        : `Todos los modelos, meses y líneas · LSL ${lsl} | Nominal ${nominal} | USL ${usl} Nm`;
+
+      renderDiagnostics({ stats, lsl, nominal, usl, cpk, ppk, oosCount });
+      drawHistogram({ items: filtered, stats, lsl, nominal, usl, cp, cpk, pp, ppk });
+      renderTable(stats.sortedItems, nominal, lsl, usl);
+    }
+
+    function renderDiagnostics({ stats, lsl, nominal, usl, cpk, ppk, oosCount }) {
+      const calCard = document.getElementById("calibrationCard");
+      const calBadge = document.getElementById("calibrationBadge");
+      const calDesc = document.getElementById("calibrationDesc");
+
+      const dispCard = document.getElementById("dispersionCard");
+      const dispBadge = document.getElementById("dispersionBadge");
+      const dispDesc = document.getElementById("dispersionDesc");
+
+      const bias = stats.mean - nominal;
+      const halfTol = Math.max((usl - lsl) / 2, 0.001);
+      const biasRatio = Math.abs(bias) / halfTol;
+
+      if (biasRatio > 0.28) {
+        calCard.className = "rounded-xl border p-4 space-y-1.5 bg-amber-50/80 border-amber-200";
+        calBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950";
+        calBadge.textContent = "Posible Descalibración";
+        const side = bias > 0 ? "por encima (+)" : "por debajo (−)";
+        calDesc.textContent = `La media real (${stats.mean.toFixed(2)} Nm) se desplaza ${Math.abs(bias).toFixed(2)} Nm ${side} del Nominal (${nominal.toFixed(2)} Nm). Conviene revisar calibración de herramienta o ajuste de torque.`;
+      } else {
+        calCard.className = "rounded-xl border p-4 space-y-1.5 bg-emerald-50/70 border-emerald-200";
+        calBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950";
+        calBadge.textContent = "Centrado en Nominal";
+        calDesc.textContent = `La media real (${stats.mean.toFixed(2)} Nm) está próxima al Nominal (${nominal.toFixed(2)} Nm), con desviación de ${bias >= 0 ? "+" : ""}${bias.toFixed(2)} Nm.`;
+      }
+
+      const driftPct = stats.sigmaWithin > 0 ? ((stats.sigmaOverall - stats.sigmaWithin) / stats.sigmaWithin) * 100 : 0;
+
+      if (cpk < 1.0 || ppk < 1.0 || oosCount > 0) {
+        dispCard.className = "rounded-xl border p-4 space-y-1.5 bg-rose-50/80 border-rose-200";
+        dispBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-950";
+        dispBadge.textContent = "Alta Variación / No Capaz";
+        const driftMsg = driftPct > 20
+          ? ` Se observa deriva en el tiempo (σ_overall supera en ${driftPct.toFixed(0)}% a σ_within).`
+          : " Evaluar desgaste mecánico, estado de herramienta o variación de operario.";
+        dispDesc.textContent = `Con Cpk ${cpk.toFixed(2)} y Ppk ${ppk.toFixed(2)} (< 1.00 o con lecturas fuera de especificación), el proceso presenta dispersión excesiva frente a [LSL, USL].${driftMsg}`;
+      } else if (cpk < 1.33 || ppk < 1.33 || driftPct > 20) {
+        dispCard.className = "rounded-xl border p-4 space-y-1.5 bg-amber-50/80 border-amber-200";
+        dispBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950";
+        dispBadge.textContent = "Dispersión Moderada / Vigilar";
+        dispDesc.textContent = `Cpk (${cpk.toFixed(2)}) y Ppk (${ppk.toFixed(2)}) son marginales (< 1.33) o muestran deriva temporal (${driftPct.toFixed(0)}%). Conviene vigilar desgaste y consistencia operativa.`;
+      } else {
+        dispCard.className = "rounded-xl border p-4 space-y-1.5 bg-emerald-50/70 border-emerald-200";
+        dispBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950";
+        dispBadge.textContent = "Dispersión Controlada";
+        dispDesc.textContent = `Proceso capaz y estable (Cpk ${cpk.toFixed(2)} y Ppk ${ppk.toFixed(2)} ≥ 1.33), con distribución contenida dentro de las tolerancias.`;
+      }
+    }
+
+    function drawHistogram({ items, stats, lsl, nominal, usl, cp, cpk, pp, ppk }) {
+      const canvas = document.getElementById("capabilityCanvas");
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(parent.clientWidth, 300);
+      const h = Math.max(parent.clientHeight, 360);
+
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { top: 36, right: 24, bottom: 52, left: 54 };
+      const plotW = Math.max(w - pad.left - pad.right, 100);
+      const plotH = Math.max(h - pad.top - pad.bottom, 100);
+
+      const n = items.length;
+      if (n === 0) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 13px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("No hay mediciones para la combinación de filtros seleccionada.", w / 2, h / 2);
+        state.geometry = null;
+        ctx.restore();
+        return;
+      }
+
+      const values = items.map(i => i.real);
+      const minX = Math.min(...values, lsl, nominal);
+      const maxX = Math.max(...values, usl, nominal);
+      const spanX = Math.max(maxX - minX, 0.5);
+      const xMin = minX - spanX * 0.08;
+      const xMax = maxX + spanX * 0.08;
+
+      let numBins = 8;
+      if (state.binsMode === "auto") {
+        numBins = Math.min(14, Math.max(5, Math.ceil(1 + 3.322 * Math.log10(Math.max(n, 2)))));
+      } else {
+        numBins = Math.max(4, parseInt(state.binsMode, 10) || 8);
+      }
+
+      const binWidth = (xMax - xMin) / numBins;
+      const bins = Array.from({ length: numBins }, (_, idx) => ({
+        x0: xMin + idx * binWidth,
+        x1: xMin + (idx + 1) * binWidth,
+        count: 0
+      }));
+
+      for (const v of values) {
+        let bIdx = Math.floor((v - xMin) / binWidth);
+        if (bIdx < 0) bIdx = 0;
+        if (bIdx >= numBins) bIdx = numBins - 1;
+        bins[bIdx].count += 1;
+      }
+
+      const steps = 180;
+      const curveWithin = [];
+      const curveOverall = [];
+      let maxCurveY = 0;
+
+      for (let s = 0; s <= steps; s++) {
+        const x = xMin + (s / steps) * (xMax - xMin);
+        const yW = stats.sigmaWithin > 0 ? normalPdf(x, stats.mean, stats.sigmaWithin) * n * binWidth : 0;
+        const yO = stats.sigmaOverall > 0 ? normalPdf(x, stats.mean, stats.sigmaOverall) * n * binWidth : 0;
+        curveWithin.push({ x, y: yW });
+        curveOverall.push({ x, y: yO });
+        maxCurveY = Math.max(maxCurveY, yW, yO);
+      }
+
+      const maxBarY = Math.max(...bins.map(b => b.count), 1);
+      const yMax = Math.ceil(Math.max(maxBarY, maxCurveY) * 1.18);
+
+      const toPxX = (val) => pad.left + ((val - xMin) / (xMax - xMin)) * plotW;
+      const toPxY = (freq) => pad.top + plotH - (freq / yMax) * plotH;
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 11px Inter, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      const yTicks = 5;
+      for (let t = 0; t <= yTicks; t++) {
+        const yVal = Math.round((yMax / yTicks) * t);
+        const py = toPxY(yVal);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(pad.left + plotW, py);
+        ctx.stroke();
+        ctx.fillText(String(yVal), pad.left - 8, py);
+      }
+
+      const bars = bins.map(b => {
+        const bx = toPxX(b.x0) + 1;
+        const bw = Math.max(toPxX(b.x1) - toPxX(b.x0) - 2, 2);
+        const by = toPxY(b.count);
+        const bh = Math.max(pad.top + plotH - by, 0);
+        const mid = (b.x0 + b.x1) / 2;
+        const outOfSpec = mid < lsl || mid > usl;
+
+        ctx.fillStyle = outOfSpec ? "rgba(244, 63, 94, 0.35)" : "rgba(100, 116, 139, 0.35)";
+        ctx.strokeStyle = outOfSpec ? "rgba(225, 29, 72, 0.8)" : "rgba(71, 85, 105, 0.75)";
+        ctx.lineWidth = 1;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeRect(bx, by, bw, bh);
+
+        return { x: bx, y: by, w: bw, h: bh, bin: b };
+      });
+
+      // Curva normal continua: corto plazo (Cpk)
+      if (stats.sigmaWithin > 0) {
+        ctx.save();
+        ctx.beginPath();
+        curveWithin.forEach((p, i) => {
+          const px = toPxX(p.x);
+          const py = toPxY(p.y);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([]);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Curva normal punteada: largo plazo (Ppk)
+      if (stats.sigmaOverall > 0) {
+        ctx.save();
+        ctx.beginPath();
+        curveOverall.forEach((p, i) => {
+          const px = toPxX(p.x);
+          const py = toPxY(p.y);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.strokeStyle = "#6d28d9";
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([3, 4]);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const drawSpecMarker = (val, label, color, dash) => {
+        if (!Number.isFinite(val)) return;
+        const px = toPxX(val);
+        if (px < pad.left - 2 || px > pad.left + plotW + 2) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash(dash);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.moveTo(px, pad.top - 8);
+        ctx.lineTo(px, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = "700 11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`${label} (${val})`, px, pad.top - 10);
+        ctx.restore();
+      };
+
+      drawSpecMarker(lsl, "LSL", "#e11d48", [6, 3]);
+      drawSpecMarker(nominal, "Nominal", "#4338ca", [5, 5]);
+      drawSpecMarker(usl, "USL", "#e11d48", [6, 3]);
+
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top + plotH);
+      ctx.lineTo(pad.left + plotW, pad.top + plotH);
+      ctx.stroke();
+
+      ctx.fillStyle = "#334155";
+      ctx.font = "600 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const xTicks = 6;
+      for (let i = 0; i <= xTicks; i++) {
+        const xv = xMin + ((xMax - xMin) / xTicks) * i;
+        ctx.fillText(xv.toFixed(2), toPxX(xv), pad.top + plotH + 8);
+      }
+
+      ctx.font = "700 12px Inter, sans-serif";
+      ctx.fillText("NOMINAL ( REAL ) [Nm]", pad.left + plotW / 2, h - 16);
+
+      ctx.save();
+      ctx.translate(15, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.font = "700 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Frecuencia", 0, 0);
+      ctx.restore();
+
+      state.geometry = { bars, total: n, cp, cpk, pp, ppk };
+      ctx.restore();
+    }
+
+    function renderTable(items, nominal, lsl, usl) {
+      const tbody = document.getElementById("readingsTableBody");
+      document.getElementById("tableBadgeCount").textContent = `${items.length} registros`;
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-500">Sin mediciones para los filtros seleccionados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map((it, idx) => {
+        const dev = it.real - nominal;
+        const out = it.real < lsl || it.real > usl;
+        const badge = out
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Fuera de Spec</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">En Spec</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${idx + 1}</td>
+            <td class="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(it.punto)}</td>
+            <td class="px-4 py-2.5 text-slate-700 whitespace-nowrap">${escapeHtml(it.linea)}</td>
+            <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">${escapeHtml(it.mes)}</td>
+            <td class="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(it.fecha || "-")}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(it.modelo)}</td>
+            <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">${it.real.toFixed(2)}</td>
+            <td class="px-4 py-2.5 text-right font-mono text-slate-700 whitespace-nowrap">${dev >= 0 ? "+" : ""}${dev.toFixed(2)}</td>
+            <td class="px-4 py-2.5 text-center whitespace-nowrap">${badge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function loadSampleData() {
+      state.rows = SAMPLE_DATA.map(d => ({ ...d }));
+      state.customSpecsByPoint = {};
+      state.filters = { modelo: "ALL", mes: "ALL", linea: "ALL" };
+      document.getElementById("activeSourceText").textContent = "Fuente: Muestra precargada (9 col. · Nm)";
+      document.getElementById("sourceBadge").innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>Datos de Muestra (Nm)`;
+      populateFilterSelects("Eje Delantero");
+      renderDashboard(true);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const canvas = document.getElementById("capabilityCanvas");
+      const tooltip = document.getElementById("chartTooltip");
+
+      document.getElementById("closeBannerBtn").addEventListener("click", () => {
+        document.getElementById("statusBanner").classList.add("hidden");
+      });
+
+      // Carga de archivo CSV
+      document.getElementById("csvFileInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = parseCsv(String(ev.target?.result || ""));
+            if (parsed.length === 0) {
+              showBanner("error", "No se encontraron filas válidas en el CSV. Verifica el orden de columnas y el valor numérico en NOMINAL ( REAL ).");
+              return;
+            }
+            state.rows = parsed;
+            state.customSpecsByPoint = {};
+            state.filters = { modelo: "ALL", mes: "ALL", linea: "ALL" };
+            document.getElementById("activeSourceText").textContent = `Fuente: CSV "${file.name}" (${parsed.length} filas)`;
+            document.getElementById("sourceBadge").innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>CSV Cargado`;
+            populateFilterSelects();
+            renderDashboard(true);
+            showBanner("success", `Archivo "${file.name}" cargado con ${parsed.length} registros.`);
+          } catch (err) {
+            showBanner("error", `Error al leer el archivo CSV: ${err.message}`);
+          }
+        };
+        reader.readAsText(file, "UTF-8");
+        e.target.value = "";
+      });
+
+      // Descarga de CSV de ejemplo con el formato exacto de 9 columnas
+      document.getElementById("downloadSampleCsvBtn").addEventListener("click", () => {
+        const headers = [
+          "PUNTO DE TORQUE",
+          "Linea",
+          "Mes",
+          "Fecha",
+          "Modelo",
+          "LSL (MIN . NM)",
+          "NOMINAL ( OBJ. NM)",
+          "USL (MAX. NM)",
+          "NOMINAL ( REAL )"
+        ];
+        const lines = [
+          headers.join(","),
+          ...SAMPLE_DATA.map(r => [
+            r.punto,
+            r.linea,
+            r.mes,
+            r.fecha,
+            r.modelo,
+            r.lsl,
+            r.nominal,
+            r.usl,
+            r.real
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        ];
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "plantilla_torque_9_columnas.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Restaurar muestra
+      document.getElementById("resetSampleBtn").addEventListener("click", () => {
+        loadSampleData();
+        showBanner("success", "Datos de muestra restaurados con el formato de 9 columnas.");
+      });
+
+      // Cambio de punto de torque actualiza filtros dependientes y especificaciones
+      document.getElementById("torquePointSelect").addEventListener("change", (e) => {
+        state.selectedPoint = e.target.value;
+        state.filters = { modelo: "ALL", mes: "ALL", linea: "ALL" };
+        populateFilterSelects(state.selectedPoint);
+        renderDashboard(true);
+      });
+
+      // Filtros de Modelo, Mes y Línea
+      document.getElementById("filterModelo").addEventListener("change", (e) => {
+        state.filters.modelo = e.target.value;
+        renderDashboard(true);
+      });
+
+      document.getElementById("filterMes").addEventListener("change", (e) => {
+        state.filters.mes = e.target.value;
+        renderDashboard(true);
+      });
+
+      document.getElementById("filterLinea").addEventListener("change", (e) => {
+        state.filters.linea = e.target.value;
+        renderDashboard(true);
+      });
+
+      document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+        state.filters = { modelo: "ALL", mes: "ALL", linea: "ALL" };
+        if (state.selectedPoint && state.customSpecsByPoint[state.selectedPoint]) {
+          delete state.customSpecsByPoint[state.selectedPoint];
+        }
+        populateFilterSelects(state.selectedPoint);
+        renderDashboard(true);
+      });
+
+      // Aplicar especificaciones manuales LSL / Nominal / USL
+      const applySpecs = () => {
+        if (!state.selectedPoint) return;
+        const lsl = parseNum(document.getElementById("lslInput").value);
+        const nominal = parseNum(document.getElementById("nominalInput").value);
+        const usl = parseNum(document.getElementById("uslInput").value);
+
+        if (!Number.isFinite(lsl) || !Number.isFinite(nominal) || !Number.isFinite(usl)) {
+          showBanner("error", "Ingresa valores numéricos válidos para LSL, Nominal y USL.");
+          return;
+        }
+        if (usl <= lsl) {
+          showBanner("error", "USL debe ser mayor que LSL.");
+          return;
+        }
+
+        state.customSpecsByPoint[state.selectedPoint] = { lsl, nominal, usl };
+        renderDashboard(false);
+      };
+
+      ["lslInput", "nominalInput", "uslInput"].forEach(id => {
+        document.getElementById(id).addEventListener("change", applySpecs);
+        document.getElementById(id).addEventListener("input", applySpecs);
+      });
+
+      document.getElementById("binsSelect").addEventListener("change", (e) => {
+        state.binsMode = e.target.value;
+        renderDashboard(false);
+      });
+
+      // Tooltip sobre barras del histograma
+      canvas.addEventListener("mousemove", (e) => {
+        const geom = state.geometry;
+        if (!geom) {
+          tooltip.classList.add("hidden");
+          return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const hit = geom.bars.find(b => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+
+        if (!hit) {
+          tooltip.classList.add("hidden");
+          return;
+        }
+
+        const pct = geom.total > 0 ? ((hit.bin.count / geom.total) * 100).toFixed(1) : "0.0";
+        tooltip.innerHTML = `
+          <div class="font-bold text-indigo-300 mb-1">Intervalo: ${hit.bin.x0.toFixed(2)} – ${hit.bin.x1.toFixed(2)} Nm</div>
+          <div>Frecuencia: <strong>${hit.bin.count}</strong> lecturas (${pct}%)</div>
+          <div class="text-[11px] text-slate-300 mt-1 border-t border-slate-700 pt-1">
+            Cp: <strong>${geom.cp.toFixed(2)}</strong> · Cpk: <strong>${geom.cpk.toFixed(2)}</strong><br/>
+            Pp: <strong>${geom.pp.toFixed(2)}</strong> · Ppk: <strong>${geom.ppk.toFixed(2)}</strong>
+          </div>
+        `;
+        tooltip.style.left = `${Math.min(mx + 12, rect.width - 220)}px`;
+        tooltip.style.top = `${Math.max(my - 12, 8)}px`;
+        tooltip.classList.remove("hidden");
+      });
+
+      canvas.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
+
+      window.addEventListener("resize", () => {
+        if (state.selectedPoint) renderDashboard(false);
+      });
+
+      loadSampleData();
+    });
+  </script>
+</body>
+</html>
