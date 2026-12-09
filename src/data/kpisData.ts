@@ -27,6 +27,8 @@ export interface EcnRawRecord {
   oportuna: boolean;
   leadTimeDias: number;
   diasRetraso: number;
+  produccionTotal?: number | null;
+  isProductionOnly?: boolean;
   instrumentos: EcnInstruments;
 }
 
@@ -90,6 +92,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 3,
     diasRetraso: 0,
+    produccionTotal: 120,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -108,6 +111,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 4,
     diasRetraso: 0,
+    produccionTotal: 95,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -126,6 +130,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: false,
     leadTimeDias: 7,
     diasRetraso: 2,
+    produccionTotal: 140,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -144,6 +149,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 6,
     diasRetraso: 1,
+    produccionTotal: 85,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: false,
@@ -162,6 +168,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 3.5,
     diasRetraso: 0,
+    produccionTotal: 110,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -180,6 +187,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: false,
     leadTimeDias: 8.5,
     diasRetraso: 4,
+    produccionTotal: 130,
     instrumentos: {
       catalogo_embalaje: false,
       hip_pre_ensamble: true,
@@ -198,6 +206,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 4,
     diasRetraso: 0,
+    produccionTotal: 150,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -216,6 +225,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 6.5,
     diasRetraso: 1.5,
+    produccionTotal: 105,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -234,6 +244,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: true,
     leadTimeDias: 2.5,
     diasRetraso: 0,
+    produccionTotal: 160,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -252,6 +263,7 @@ export const SAMPLE_ECNS: EcnRawRecord[] = [
     oportuna: false,
     leadTimeDias: 9,
     diasRetraso: 5,
+    produccionTotal: 115,
     instrumentos: {
       catalogo_embalaje: true,
       hip_pre_ensamble: true,
@@ -320,6 +332,26 @@ export function parseStrictNumber(val: unknown): number {
   const cleaned = String(val).trim().replace(',', '.');
   const num = parseFloat(cleaned);
   return Number.isFinite(num) ? num : NaN;
+}
+
+export function parseProductionNumber(val: unknown): number | null {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (val === null || val === undefined) return null;
+  const raw = String(val).trim();
+  if (!raw) return null;
+  const s = raw.replace(/\s+/g, '');
+  let normalized = s;
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    normalized = s.replace(/,/g, '');
+  } else if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+    normalized = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d+,\d+$/.test(s)) {
+    normalized = s.replace(',', '.');
+  } else {
+    normalized = s.replace(/,/g, '');
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : null;
 }
 
 export function parseBool(val: unknown): boolean {
@@ -456,11 +488,26 @@ export function evaluateEcn(ecn: EcnRawRecord): EcnEvaluatedRecord {
 
 export function normalizeEcnRows(matrix: (string | number)[][]): EcnRawRecord[] {
   if (!Array.isArray(matrix) || matrix.length < 2) return [];
+  const stripAccents = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
   const headers = matrix[0].map((h) => String(h ?? '').trim().toLowerCase());
+  const headersNorm = matrix[0].map((h) => stripAccents(String(h ?? '')));
 
   const findIdx = (patterns: string[], fallback: number) => {
     for (const p of patterns) {
       const i = headers.findIndex((h) => h.includes(p));
+      if (i !== -1) return i;
+    }
+    return fallback;
+  };
+
+  const findNormIdx = (patterns: string[], fallback: number) => {
+    for (const p of patterns) {
+      const i = headersNorm.findIndex((h) => h.includes(p));
       if (i !== -1) return i;
     }
     return fallback;
@@ -480,11 +527,19 @@ export function normalizeEcnRows(matrix: (string | number)[][]): EcnRawRecord[] 
   const idxSosEns = findIdx(['sos ens', 'sos_ens'], 11);
   const idxCheck = findIdx(['torniller', 'check'], 12);
   const idxTorque = findIdx(['torque'], 13);
+  const idxProduccionTotal = findNormIdx(['produccion total', 'produccion'], 15);
 
   const parsed: EcnRawRecord[] = [];
   for (let r = 1; r < matrix.length; r++) {
     const row = matrix[r];
     if (!row || row.every((c) => String(c ?? '').trim() === '')) continue;
+
+    const hasNonProdContent = row.some(
+      (c, colIdx) => colIdx !== idxProduccionTotal && String(c ?? '').trim() !== ''
+    );
+    const produccionTotal = parseProductionNumber(row[idxProduccionTotal]);
+
+    if (!hasNonProdContent && produccionTotal === null) continue;
 
     const cellStr = (idx: number, def: string) => {
       const val = String(row[idx] ?? '').trim();
@@ -499,6 +554,8 @@ export function normalizeEcnRows(matrix: (string | number)[][]): EcnRawRecord[] 
       oportuna: parseBool(row[idxOportuna]),
       leadTimeDias: Math.max(0, parseNumber(row[idxLeadTime], 0)),
       diasRetraso: Math.max(0, parseNumber(row[idxDiasRetraso], 0)),
+      produccionTotal,
+      ...(hasNonProdContent ? {} : { isProductionOnly: true }),
       instrumentos: {
         catalogo_embalaje: parseBool(row[idxCatEmb]),
         hip_pre_ensamble: parseBool(row[idxHipPre]),

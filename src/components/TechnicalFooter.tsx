@@ -4,13 +4,9 @@ interface TechnicalFooterProps {
 
 const FOOTER_LINKS = [
   { id: 'resumen', label: 'Resumen Ejecutivo' },
-  { id: 'varianza', label: 'Varianza Estándar (BD1)' },
+  { id: 'varianza', label: 'Varianza Estándar' },
   { id: 'ecn', label: 'ECN Ensamblaje' },
-  { id: 'torque', label: 'Capacidad Torque (SPC)' },
-  { id: 'varianza', label: 'Gráfico Divergente BD1' },
-  { id: 'ecn', label: 'Instrumentos de Ingeniería' },
-  { id: 'ecn', label: 'Lead Time vs. Días de Retraso' },
-  { id: 'torque', label: 'Histograma y Curva Normal' },
+  { id: 'torque', label: 'Capacidad Torque' },
 ] as const;
 
 export function TechnicalFooter({ onJump }: TechnicalFooterProps) {

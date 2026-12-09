@@ -1,4 +1,4 @@
-import { ArrowDownRight } from 'lucide-react';
+import { ArrowDownRight, Package } from 'lucide-react';
 import { formatSigned } from '../data/kpisData';
 
 interface CommandHeroProps {
@@ -23,6 +23,10 @@ interface CommandHeroProps {
     oosPct: number;
     count: number;
   };
+  produccionSummary: {
+    total: number;
+    lotes: number;
+  };
   onJump: (sectionId: string) => void;
 }
 
@@ -30,6 +34,7 @@ export function CommandHero({
   bd1Summary,
   ecnSummary,
   torqueSummary,
+  produccionSummary,
   onJump,
 }: CommandHeroProps) {
   const scrollTo = (id: string) => {
@@ -46,14 +51,36 @@ export function CommandHero({
   return (
     <section id="resumen" className="px-6 md:px-8 relative pt-16 md:pt-24 pb-16">
       <div className="max-w-[1516px] mx-auto">
-        <div className="flex flex-col lg:flex-row justify-between lg:items-end mb-12 gap-6">
-          <div>
-            <h1 className="font-display text-[38px] sm:text-[52px] lg:text-[68px] leading-[1.08] tracking-[-0.055em] font-medium text-[#e5e2e3] mb-4 max-w-[1000px] text-balance">
+        <div className="flex flex-col lg:flex-row justify-between lg:items-center mb-12 gap-8">
+          <div className="flex-1">
+            <h1 className="font-display text-[38px] sm:text-[52px] lg:text-[68px] leading-[1.08] tracking-[-0.055em] font-medium text-[#e5e2e3] mb-4 max-w-[1000px] mx-auto text-center text-balance">
               Indicadores de Ingeniería
             </h1>
-            <p className="text-[17px] sm:text-[19px] text-[#9A9DA3] leading-relaxed max-w-2xl">
+            <p className="text-[17px] sm:text-[19px] text-[#9A9DA3] leading-relaxed max-w-3xl mx-auto text-justify">
               Monitoreo centralizado de indicadores clave para el ensamblaje de motocicletas: varianza de tiempo estándar (STV), ejecución oportuna y limpia de ensamblaje (ECN), y la capacidad del proceso de torques.
             </p>
+          </div>
+
+          <div className="bg-[#0a0a0b] border border-[#232426] hover:border-[#50d8e9]/50 rounded-xl p-6 transition-colors flex flex-col justify-between min-h-[176px] w-full lg:w-[360px] xl:w-[390px] shrink-0">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <span className="font-mono text-[11px] uppercase tracking-[0.15em] text-[#9A9DA3]">
+                PRODUCCIÓN TOTAL
+              </span>
+              <Package className="w-4 h-4 text-[#9A9DA3] shrink-0" />
+            </div>
+            <div>
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-3xl font-bold tabular-nums text-[#50d8e9]">
+                  {produccionSummary.total.toLocaleString('es-MX')}
+                </span>
+                <span className="font-mono text-sm text-[#9A9DA3] tabular-nums">
+                  unidades
+                </span>
+              </div>
+              <div className="mt-3 pt-3 border-t border-white/[0.05] flex items-center justify-between text-xs text-[#9A9DA3] font-mono tabular-nums">
+                <span>Lotes Ensamblados : {produccionSummary.lotes.toLocaleString('es-MX')}</span>
+              </div>
+            </div>
           </div>
         </div>
 

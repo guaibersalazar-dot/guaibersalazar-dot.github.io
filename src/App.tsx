@@ -105,8 +105,13 @@ export default function App() {
     return { avgVarSeg, avgVarPct, count, overCount, saveCount };
   }, [bd1Records]);
 
+  const ecnRowsForMetrics = useMemo(
+    () => rawEcns.filter((r) => !r.isProductionOnly),
+    [rawEcns]
+  );
+
   const ecnSummary = useMemo(() => {
-    const evaluated = rawEcns.map(evaluateEcn);
+    const evaluated = ecnRowsForMetrics.map(evaluateEcn);
     const totalCount = evaluated.length;
     if (totalCount === 0) {
       return { exitoPct: 0, exitoCount: 0, totalCount: 0, avgLeadTime: 0, goalPct: ecnGoalPct };
@@ -120,7 +125,18 @@ export default function App() {
       avgLeadTime,
       goalPct: ecnGoalPct,
     };
-  }, [rawEcns, ecnGoalPct]);
+  }, [ecnRowsForMetrics, ecnGoalPct]);
+
+  const produccionSummary = useMemo(() => {
+    const valid = rawEcns.filter(
+      (r) => typeof r.produccionTotal === 'number' && Number.isFinite(r.produccionTotal)
+    );
+    const total = valid.reduce((sum, r) => sum + (r.produccionTotal ?? 0), 0);
+    return {
+      total,
+      lotes: valid.length,
+    };
+  }, [rawEcns]);
 
   const torqueSummary = useMemo(() => {
     const ptRows = torqueRows.filter((r) => !selectedTorquePoint || r.punto === selectedTorquePoint);
@@ -336,6 +352,7 @@ export default function App() {
           bd1Summary={bd1Summary}
           ecnSummary={ecnSummary}
           torqueSummary={torqueSummary}
+          produccionSummary={produccionSummary}
           onJump={setActiveSection}
         />
 
@@ -346,7 +363,7 @@ export default function App() {
         />
 
         <EcnSection
-          rawEcns={rawEcns}
+          rawEcns={ecnRowsForMetrics}
           sourceLabel={ecnSource}
           goalPct={ecnGoalPct}
           leadTimeGoalDays={ecnLeadTimeGoal}
