@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "KpiSnapshot": {
+      "title": "KpiSnapshot",
+      "description": "Snapshot persistido de un módulo de KPIs (BD1, BD2 o BD3) sincronizado desde Google Sheets o archivo local.",
+      "type": "object",
+      "properties": {
+        "module": {
+          "type": "string",
+          "enum": ["bd1", "bd2", "bd3"],
+          "description": "Identificador del módulo KPI."
+        },
+        "sourceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Etiqueta de origen de los datos."
+        },
+        "rows": {
+          "type": "array",
+          "description": "Registros normalizados del módulo correspondiente."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID del usuario autenticado que guardó la sincronización."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca de tiempo del servidor de la última actualización."
+        }
+      },
+      "required": ["module", "sourceLabel", "rows", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/kpis_snapshots/{snapshotId}": {
+      "schema": {
+        "$ref": "#/entities/KpiSnapshot"
+      },
+      "description": "Documentos individuales por módulo (bd1, bd2, bd3) para compartir la última sincronización entre pestañas, navegadores y dispositivos."
+    }
+  }
+}

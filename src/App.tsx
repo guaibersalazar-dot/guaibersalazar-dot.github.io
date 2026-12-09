@@ -19,6 +19,14 @@ import {
   loadKpisFromGoogleDrive,
 } from './utils/googleSheetsKpis';
 import {
+  isStorageKeyForKpi,
+  loadCachedModule,
+  loadSnapshotsFromFirestore,
+  saveCachedModule,
+  saveModuleSnapshotToFirestore,
+  testFirestoreConnection,
+} from './utils/kpisPersistence';
+import {
   computeProcessStats,
   evaluateEcn,
   getInitialBd1Records,
@@ -30,26 +38,58 @@ import {
 } from './data/kpisData';
 
 export default function App() {
+  const isStandaloneFile =
+    IS_STANDALONE_BUNDLE ||
+    (typeof window !== 'undefined' &&
+      (window.location.protocol === 'file:' ||
+        window.location.protocol === 'content:' ||
+        !window.location.host));
+
   const [activeSection, setActiveSection] = useState<string>('resumen');
 
+  const initialBd1Cache = useMemo(
+    () => (isStandaloneFile ? null : loadCachedModule<Bd1Record>('bd1')),
+    [isStandaloneFile]
+  );
+  const initialBd2Cache = useMemo(
+    () => (isStandaloneFile ? null : loadCachedModule<TorqueRow>('bd2')),
+    [isStandaloneFile]
+  );
+  const initialBd3Cache = useMemo(
+    () => (isStandaloneFile ? null : loadCachedModule<EcnRawRecord>('bd3')),
+    [isStandaloneFile]
+  );
+
   // Module 1: BD1 Variance state
-  const [bd1Records, setBd1Records] = useState<Bd1Record[]>(() => getInitialBd1Records());
-  const [bd1Source, setBd1Source] = useState<string>('Datos de Muestra (BD1)');
+  const [bd1Records, setBd1Records] = useState<Bd1Record[]>(
+    () => initialBd1Cache?.rows ?? getInitialBd1Records()
+  );
+  const [bd1Source, setBd1Source] = useState<string>(
+    () => initialBd1Cache?.sourceLabel ?? 'Datos de Muestra (BD1)'
+  );
 
   // Module 2: ECN state
-  const [rawEcns, setRawEcns] = useState<EcnRawRecord[]>(() =>
-    SAMPLE_ECNS.map((x) => ({ ...x, instrumentos: { ...x.instrumentos } }))
+  const [rawEcns, setRawEcns] = useState<EcnRawRecord[]>(
+    () =>
+      initialBd3Cache?.rows ??
+      SAMPLE_ECNS.map((x) => ({ ...x, instrumentos: { ...x.instrumentos } }))
   );
-  const [ecnSource, setEcnSource] = useState<string>('Datos Base ECN');
+  const [ecnSource, setEcnSource] = useState<string>(
+    () => initialBd3Cache?.sourceLabel ?? 'Datos Base ECN'
+  );
   const [ecnGoalPct, setEcnGoalPct] = useState<number>(95);
   const [ecnLeadTimeGoal, setEcnLeadTimeGoal] = useState<number>(5);
 
   // Module 3: Torque SPC state
-  const [torqueRows, setTorqueRows] = useState<TorqueRow[]>(() =>
-    SAMPLE_TORQUE_DATA.map((d) => ({ ...d }))
+  const [torqueRows, setTorqueRows] = useState<TorqueRow[]>(
+    () => initialBd2Cache?.rows ?? SAMPLE_TORQUE_DATA.map((d) => ({ ...d }))
   );
-  const [torqueSource, setTorqueSource] = useState<string>('Muestra precargada (9 col. · Nm)');
-  const [selectedTorquePoint, setSelectedTorquePoint] = useState<string>('Eje Delantero');
+  const [torqueSource, setTorqueSource] = useState<string>(
+    () => initialBd2Cache?.sourceLabel ?? 'Muestra precargada (9 col. · Nm)'
+  );
+  const [selectedTorquePoint, setSelectedTorquePoint] = useState<string>(
+    () => initialBd2Cache?.rows[0]?.punto ?? 'Eje Delantero'
+  );
 
   const bd1Summary = useMemo(() => {
     const count = bd1Records.length;
@@ -98,38 +138,108 @@ export default function App() {
     };
   }, [torqueRows, selectedTorquePoint]);
 
-  const isStandaloneFile =
-    IS_STANDALONE_BUNDLE ||
-    (typeof window !== 'undefined' &&
-      (window.location.protocol === 'file:' ||
-        window.location.protocol === 'content:' ||
-        !window.location.host));
-
-  const [resetVersion, setResetVersion] = useState<number>(0);
+  const [resetVersion] = useState<number>(0);
   const [needsAuth, setNeedsAuth] = useState<boolean>(true);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [isSyncingDrive, setIsSyncingDrive] = useState<boolean>(false);
   const [driveUserEmail, setDriveUserEmail] = useState<string | null>(null);
   const [driveError, setDriveError] = useState<string | null>(null);
 
+  // Hydrate persisted data from Firestore on startup (cross-browser & cross-device)
+  useEffect(() => {
+    if (isStandaloneFile) return;
+    let active = true;
+
+    void testFirestoreConnection();
+
+    void loadSnapshotsFromFirestore()
+      .then((bundle) => {
+        if (!active) return;
+        if (bundle.bd1) {
+          setBd1Records(bundle.bd1.rows);
+          setBd1Source(bundle.bd1.sourceLabel);
+        }
+        if (bundle.bd2) {
+          setTorqueRows(bundle.bd2.rows);
+          setTorqueSource(bundle.bd2.sourceLabel);
+          const firstPt = bundle.bd2.rows[0]?.punto;
+          if (firstPt) setSelectedTorquePoint(firstPt);
+        }
+        if (bundle.bd3) {
+          setRawEcns(bundle.bd3.rows);
+          setEcnSource(bundle.bd3.sourceLabel);
+        }
+      })
+      .catch((err) => {
+        console.error('Error al cargar KPIs guardados en Firestore:', err);
+      });
+
+    const handleStorageChange = (e: StorageEvent) => {
+      const moduleKey = isStorageKeyForKpi(e.key);
+      if (!moduleKey) return;
+      if (moduleKey === 'bd1') {
+        const cached = loadCachedModule<Bd1Record>('bd1');
+        if (cached) {
+          setBd1Records(cached.rows);
+          setBd1Source(cached.sourceLabel);
+        }
+      } else if (moduleKey === 'bd2') {
+        const cached = loadCachedModule<TorqueRow>('bd2');
+        if (cached) {
+          setTorqueRows(cached.rows);
+          setTorqueSource(cached.sourceLabel);
+          const firstPt = cached.rows[0]?.punto;
+          if (firstPt) setSelectedTorquePoint(firstPt);
+        }
+      } else if (moduleKey === 'bd3') {
+        const cached = loadCachedModule<EcnRawRecord>('bd3');
+        if (cached) {
+          setRawEcns(cached.rows);
+          setEcnSource(cached.sourceLabel);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [isStandaloneFile]);
+
   const syncFromGoogleDrive = useCallback(async (accessToken: string) => {
     setIsSyncingDrive(true);
     setDriveError(null);
     try {
       const loaded = await loadKpisFromGoogleDrive(accessToken);
+      const persistWrites: Promise<void>[] = [];
+
       if (loaded.bd1.length > 0) {
-        setBd1Records(loaded.bd1);
-        setBd1Source('Google Sheets · KPIS (BD1)');
+        const bd1Data = { sourceLabel: 'Google Sheets · KPIS (BD1)', rows: loaded.bd1 };
+        setBd1Records(bd1Data.rows);
+        setBd1Source(bd1Data.sourceLabel);
+        saveCachedModule('bd1', bd1Data);
+        persistWrites.push(saveModuleSnapshotToFirestore('bd1', bd1Data));
       }
       if (loaded.bd2.length > 0) {
-        setTorqueRows(loaded.bd2);
-        setTorqueSource('Google Sheets · KPIS (BD2)');
-        const firstPt = loaded.bd2[0]?.punto;
+        const bd2Data = { sourceLabel: 'Google Sheets · KPIS (BD2)', rows: loaded.bd2 };
+        setTorqueRows(bd2Data.rows);
+        setTorqueSource(bd2Data.sourceLabel);
+        const firstPt = bd2Data.rows[0]?.punto;
         if (firstPt) setSelectedTorquePoint(firstPt);
+        saveCachedModule('bd2', bd2Data);
+        persistWrites.push(saveModuleSnapshotToFirestore('bd2', bd2Data));
       }
       if (loaded.bd3.length > 0) {
-        setRawEcns(loaded.bd3);
-        setEcnSource('Google Sheets · KPIS (BD3)');
+        const bd3Data = { sourceLabel: 'Google Sheets · KPIS (BD3)', rows: loaded.bd3 };
+        setRawEcns(bd3Data.rows);
+        setEcnSource(bd3Data.sourceLabel);
+        saveCachedModule('bd3', bd3Data);
+        persistWrites.push(saveModuleSnapshotToFirestore('bd3', bd3Data));
+      }
+
+      if (persistWrites.length > 0) {
+        await Promise.all(persistWrites);
       }
     } catch (err) {
       if (err instanceof GoogleWorkspaceAuthError) {
@@ -197,10 +307,7 @@ export default function App() {
 
   return (
     <div id="top" className="min-h-screen bg-[#070708] text-[#e5e2e3] font-sans overflow-x-clip">
-      <Navbar
-        activeSection={activeSection}
-        onNavigate={setActiveSection}
-      />
+      <Navbar activeSection={activeSection} onNavigate={setActiveSection} />
 
       <main className="max-w-[1728px] mx-auto">
         {!isStandaloneFile && (
@@ -229,6 +336,13 @@ export default function App() {
           onUpdateRecords={(recs, label) => {
             setBd1Records(recs);
             setBd1Source(label);
+            if (!isStandaloneFile) {
+              const payload = { sourceLabel: label, rows: recs };
+              saveCachedModule('bd1', payload);
+              void saveModuleSnapshotToFirestore('bd1', payload).catch((err) => {
+                console.error('Error al guardar BD1 en Firestore:', err);
+              });
+            }
           }}
           resetVersion={resetVersion}
         />
@@ -243,6 +357,13 @@ export default function App() {
           onUpdateEcns={(ecns, label) => {
             setRawEcns(ecns);
             setEcnSource(label);
+            if (!isStandaloneFile) {
+              const payload = { sourceLabel: label, rows: ecns };
+              saveCachedModule('bd3', payload);
+              void saveModuleSnapshotToFirestore('bd3', payload).catch((err) => {
+                console.error('Error al guardar BD3 en Firestore:', err);
+              });
+            }
           }}
           resetVersion={resetVersion}
         />
@@ -257,6 +378,13 @@ export default function App() {
             setTorqueSource(label);
             const firstPt = newRows[0]?.punto;
             if (firstPt) setSelectedTorquePoint(firstPt);
+            if (!isStandaloneFile) {
+              const payload = { sourceLabel: label, rows: newRows };
+              saveCachedModule('bd2', payload);
+              void saveModuleSnapshotToFirestore('bd2', payload).catch((err) => {
+                console.error('Error al guardar BD2 en Firestore:', err);
+              });
+            }
           }}
           resetVersion={resetVersion}
         />

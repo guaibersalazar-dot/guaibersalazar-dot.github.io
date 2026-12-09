@@ -1,13 +1,10 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
-  getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
-  type Auth,
   type User,
 } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { auth } from './firebaseClient';
 
 export const SCOPES = [
   'https://www.googleapis.com/auth/drive.metadata.readonly',
@@ -16,11 +13,6 @@ export const SCOPES = [
 
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
-
-function getFirebaseAuth(): Auth {
-  const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  return getAuth(app);
-}
 
 function createProvider(): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
@@ -34,7 +26,6 @@ export function initAuth(
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void
 ): () => void {
-  const auth = getFirebaseAuth();
   return onAuthStateChanged(auth, (user: User | null) => {
     if (user) {
       if (cachedAccessToken) {
@@ -51,7 +42,6 @@ export function initAuth(
 }
 
 export async function googleSignIn(): Promise<{ user: User; accessToken: string }> {
-  const auth = getFirebaseAuth();
   const provider = createProvider();
   try {
     isSigningIn = true;
@@ -92,7 +82,6 @@ export function clearAccessToken(): void {
 }
 
 export async function logout(): Promise<void> {
-  const auth = getFirebaseAuth();
   cachedAccessToken = null;
   await auth.signOut();
 }

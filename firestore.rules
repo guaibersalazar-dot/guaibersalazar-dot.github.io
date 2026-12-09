@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSnapshotId(snapshotId) {
+      return isValidId(snapshotId) && snapshotId in ['bd1', 'bd2', 'bd3'];
+    }
+
+    function isValidKpiSnapshot(data, snapshotId) {
+      return data.keys().hasAll(['module', 'sourceLabel', 'rows', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['module', 'sourceLabel', 'rows', 'updatedByUid', 'updatedAt'])
+        && data.module is string
+        && data.module == snapshotId
+        && data.module in ['bd1', 'bd2', 'bd3']
+        && data.sourceLabel is string
+        && data.sourceLabel.size() >= 1
+        && data.sourceLabel.size() <= 120
+        && data.rows is list
+        && data.rows.size() <= 5000
+        && (data.rows.size() == 0 || data.rows[0] is map)
+        && data.updatedByUid is string
+        && data.updatedByUid == request.auth.uid
+        && data.updatedByUid.size() >= 1
+        && data.updatedByUid.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    match /kpis_snapshots/{snapshotId} {
+      allow get: if isValidSnapshotId(snapshotId);
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidSnapshotId(snapshotId)
+        && isValidKpiSnapshot(incoming(), snapshotId)
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidSnapshotId(snapshotId)
+        && isValidKpiSnapshot(incoming(), snapshotId)
+        && incoming().module == existing().module
+        && incoming().diff(existing()).affectedKeys().hasOnly(['sourceLabel', 'rows', 'updatedByUid', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
