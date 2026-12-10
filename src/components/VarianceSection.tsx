@@ -222,7 +222,7 @@ export function VarianceSection({
             </div>
             <div>
               <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.04em] font-medium text-[#e5e2e3]">
-                Varianza De Tiempo Estándar Vs Actual (STV)
+                Varianza De Tiempo Estándar Vs Actual
               </h2>
             </div>
           </div>

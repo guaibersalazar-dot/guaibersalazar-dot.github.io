@@ -11,19 +11,14 @@ interface EcnSectionProps {
   rawEcns: EcnRawRecord[];
   sourceLabel: string;
   goalPct: number;
-  leadTimeGoalDays: number;
   onGoalPctChange: (val: number) => void;
-  onLeadTimeGoalChange: (val: number) => void;
   resetVersion: number;
 }
 
 export function EcnSection({
   rawEcns,
-  sourceLabel,
   goalPct,
-  leadTimeGoalDays,
   onGoalPctChange,
-  onLeadTimeGoalChange,
   resetVersion,
 }: EcnSectionProps) {
   const [filterPeriodo, setFilterPeriodo] = useState('ALL');
@@ -528,7 +523,7 @@ export function EcnSection({
             callbacks: {
               label: (context) => {
                 const item = stats[context.dataIndex];
-                return `${item.pct.toFixed(1)}% (${item.count} de ${item.total} ECNs)`;
+                return `${item.pct.toFixed(1)}% (${item.count} de ${item.total} Lotes)`;
               },
             },
           },
@@ -564,70 +559,95 @@ export function EcnSection({
     };
   }, [filteredEcns]);
 
-  // Chart 3: Lead Time vs Delay Days Scatter
+  // Chart 3: Periodo Vs Días de Retraso
   useEffect(() => {
     const canvas = leadTimeCanvasRef.current;
     if (!canvas) return;
     leadTimeChartRef.current?.destroy();
 
+    const periodLabels = Array.from(new Set(filteredEcns.map((r) => r.periodo)));
+
     const successPoints = filteredEcns
       .filter((r) => r.exitoTotal)
-      .map((r) => ({ x: r.leadTimeDias, y: r.diasRetraso, ecn: r.ecn, linea: r.linea, modelo: r.modelo }));
+      .map((r) => ({ x: r.periodo, y: r.diasRetraso, ecn: r.ecn, linea: r.linea, modelo: r.modelo }));
 
-    const nonSuccessPoints = filteredEcns
-      .filter((r) => !r.exitoTotal)
-      .map((r) => ({ x: r.leadTimeDias, y: r.diasRetraso, ecn: r.ecn, linea: r.linea, modelo: r.modelo }));
+    const partialPoints = filteredEcns
+      .filter((r) => !r.exitoTotal && r.resultado === 'Parcial')
+      .map((r) => ({ x: r.periodo, y: r.diasRetraso, ecn: r.ecn, linea: r.linea, modelo: r.modelo }));
 
-    const maxX = Math.max(leadTimeGoalDays + 2, ...filteredEcns.map((r) => r.leadTimeDias + 1), 10);
+    const delayPoints = filteredEcns
+      .filter((r) => !r.exitoTotal && r.resultado !== 'Parcial')
+      .map((r) => ({ x: r.periodo, y: r.diasRetraso, ecn: r.ecn, linea: r.linea, modelo: r.modelo }));
 
-    const leadTimeVerticalPlugin: Plugin = {
-      id: 'leadTimeVerticalLinePlugin',
-      afterDatasetsDraw(chart) {
-        const { ctx, chartArea, scales } = chart;
-        if (!chartArea || !scales.x) return;
-        const xPos = scales.x.getPixelForValue(leadTimeGoalDays);
-        if (xPos < chartArea.left || xPos > chartArea.right) return;
-        ctx.save();
-        ctx.beginPath();
-        ctx.setLineDash([6, 5]);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffb689';
-        ctx.moveTo(xPos, chartArea.top);
-        ctx.lineTo(xPos, chartArea.bottom);
-        ctx.stroke();
-
-        ctx.fillStyle = '#ffb689';
-        ctx.font = '600 11px JetBrains Mono, monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(
-          `Lead Time Meta: ${leadTimeGoalDays} d`,
-          Math.min(xPos + 6, chartArea.right - 135),
-          chartArea.top + 14
-        );
-        ctx.restore();
-      },
-    };
+    const trendPoints: { x: string; y: number }[] = [];
+    if (periodLabels.length >= 2 && filteredEcns.length >= 2) {
+      const regPoints = filteredEcns.map((r) => ({
+        x: periodLabels.indexOf(r.periodo),
+        y: r.diasRetraso,
+      }));
+      const n = regPoints.length;
+      const meanX = regPoints.reduce((acc, p) => acc + p.x, 0) / n;
+      const meanY = regPoints.reduce((acc, p) => acc + p.y, 0) / n;
+      const denom = regPoints.reduce((acc, p) => acc + Math.pow(p.x - meanX, 2), 0);
+      const slope =
+        denom !== 0
+          ? regPoints.reduce((acc, p) => acc + (p.x - meanX) * (p.y - meanY), 0) / denom
+          : 0;
+      const intercept = meanY - slope * meanX;
+      for (let i = 0; i < periodLabels.length; i++) {
+        trendPoints.push({
+          x: periodLabels[i],
+          y: Number(Math.max(0, slope * i + intercept).toFixed(2)),
+        });
+      }
+    }
 
     leadTimeChartRef.current = new Chart(canvas, {
       type: 'scatter',
       data: {
+        labels: periodLabels,
         datasets: [
           {
             label: 'Éxito Total',
-            data: successPoints,
+            data: successPoints as unknown as { x: number; y: number }[],
             backgroundColor: 'rgba(80, 216, 233, 0.85)',
             borderColor: '#50d8e9',
             pointRadius: 7,
             pointHoverRadius: 9,
           },
           {
-            label: 'No Cumple / Retraso',
-            data: nonSuccessPoints,
+            label: 'Éxito Parcial',
+            data: partialPoints as unknown as { x: number; y: number }[],
+            backgroundColor: 'rgba(244, 180, 18, 0.85)',
+            borderColor: '#f4b412',
+            pointRadius: 7,
+            pointHoverRadius: 9,
+          },
+          {
+            label: 'Retraso',
+            data: delayPoints as unknown as { x: number; y: number }[],
             backgroundColor: 'rgba(251, 113, 133, 0.85)',
             borderColor: '#fb7185',
             pointRadius: 7,
             pointHoverRadius: 9,
           },
+          ...(trendPoints.length >= 2
+            ? [
+                {
+                  label: 'Tendencia',
+                  data: trendPoints as unknown as { x: number; y: number }[],
+                  showLine: true,
+                  borderColor: '#bec2ff',
+                  backgroundColor: '#bec2ff',
+                  borderWidth: 2,
+                  borderDash: [6, 4],
+                  pointRadius: 0,
+                  pointHoverRadius: 4,
+                  fill: false,
+                  tension: 0,
+                },
+              ]
+            : []),
         ],
       },
       options: {
@@ -644,22 +664,25 @@ export function EcnSection({
             borderWidth: 1,
             callbacks: {
               label: (context) => {
-                const d = context.raw as { ecn: string; linea: string; modelo: string; x: number; y: number };
-                return `${d.ecn} (${d.linea} · ${d.modelo}): Lead Time ${d.x} d · Días de retraso ${d.y} d`;
+                if (context.dataset.label === 'Tendencia') {
+                  const pt = context.raw as { x: string; y: number };
+                  return `Tendencia (${pt.x}): ${pt.y.toFixed(2)} d`;
+                }
+                const d = context.raw as { ecn: string; linea: string; modelo: string; x: string; y: number };
+                return `${d.ecn} (${d.linea} · ${d.modelo}): Período ${d.x} · Días de retraso ${d.y} d`;
               },
             },
           },
         },
         scales: {
           x: {
-            type: 'linear',
-            min: 0,
-            suggestedMax: maxX,
+            type: 'category',
+            offset: true,
             grid: { color: 'rgba(255, 255, 255, 0.05)' },
             ticks: { color: '#9A9DA3', font: { family: 'JetBrains Mono, monospace', size: 11 } },
             title: {
               display: true,
-              text: 'Lead Time de Implementación (Días)',
+              text: 'Período',
               color: '#c6c5d8',
               font: { family: 'DM Sans, sans-serif', size: 12, weight: 600 },
             },
@@ -681,14 +704,13 @@ export function EcnSection({
           },
         },
       },
-      plugins: [leadTimeVerticalPlugin],
     });
 
     return () => {
       leadTimeChartRef.current?.destroy();
       leadTimeChartRef.current = null;
     };
-  }, [filteredEcns, leadTimeGoalDays]);
+  }, [filteredEcns]);
 
   const resetFilters = () => {
     setFilterPeriodo('ALL');
@@ -716,7 +738,7 @@ export function EcnSection({
             </div>
             <div>
               <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.04em] font-medium text-[#e5e2e3]">
-                Ejecución Oportuna De Ensamblaje (ECN)
+                Ejecución Oportuna De Ensamblaje
               </h2>
             </div>
           </div>
@@ -727,7 +749,7 @@ export function EcnSection({
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <h3 className="text-sm font-mono uppercase tracking-[0.15em] text-[#e5e2e3]">
-                Control de Metas y Filtros de Datos ECN
+                CONTROL DE METAS Y FILTROS DE DATOS OPERATIVOS
               </h3>
             </div>
 
@@ -748,25 +770,6 @@ export function EcnSection({
                     onGoalPctChange(Number.isFinite(val) && val > 0 ? Math.min(100, val) : 95);
                   }}
                   className="w-16 rounded border border-[#232426] bg-[#101112] px-2 py-1 text-xs font-mono font-bold text-[#e5e2e3] text-right outline-none focus:border-[#50d8e9]"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 bg-[#070708] border border-[#232426] rounded px-3 py-1.5">
-                <label htmlFor="ecnLeadGoal" className="text-xs font-mono text-[#c6c5d8] whitespace-nowrap">
-                  Lead Time Meta (Días):
-                </label>
-                <input
-                  id="ecnLeadGoal"
-                  type="number"
-                  min={0}
-                  max={120}
-                  step={0.5}
-                  value={leadTimeGoalDays}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    onLeadTimeGoalChange(Number.isFinite(val) && val >= 0 ? val : 5);
-                  }}
-                  className="w-16 rounded border border-[#232426] bg-[#101112] px-2 py-1 text-xs font-mono font-bold text-[#e5e2e3] text-right outline-none focus:border-[#ffb689]"
                 />
               </div>
             </div>
@@ -829,7 +832,7 @@ export function EcnSection({
             </div>
             <div>
               <label htmlFor="ecnFilterCond" className="block text-[11px] font-mono text-[#9A9DA3] uppercase mb-1">
-                Condición ECN
+                CONDICIÓN
               </label>
               <select
                 id="ecnFilterCond"
@@ -837,7 +840,7 @@ export function EcnSection({
                 onChange={(e) => setFilterCumplimiento(e.target.value as typeof filterCumplimiento)}
                 className="w-full rounded border border-[#232426] bg-[#070708] px-3 py-2 text-xs text-[#e5e2e3] outline-none focus:border-[#50d8e9]"
               >
-                <option value="ALL">Todos los ECNs</option>
+                <option value="ALL">Todos</option>
                 <option value="A tiempo">A tiempo</option>
                 <option value="Parcial">Parcial</option>
                 <option value="Retraso">Retraso</option>
@@ -881,7 +884,7 @@ export function EcnSection({
             <div className="mt-2.5 font-mono text-3xl font-bold text-[#e5e2e3] tabular-nums">
               {kpis.oportunaPct.toFixed(1)}%
             </div>
-            <p className="text-xs text-[#9A9DA3] mt-1.5">Implementado antes o en fecha efectiva</p>
+            <p className="text-xs text-[#9A9DA3] mt-1.5">Lotes implementados sin retrasos</p>
           </div>
 
           <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5">
@@ -895,7 +898,7 @@ export function EcnSection({
                 ({kpis.parcialCount}/{kpis.total})
               </span>
             </div>
-            <p className="text-xs text-[#9A9DA3] mt-1.5">ECNs con cumplimiento parcial (&gt;50% de instrumentos)</p>
+            <p className="text-xs text-[#9A9DA3] mt-1.5">Cumplimiento parcial (&gt;50% de instrumentos)</p>
           </div>
 
           <div className="bg-[#0a0a0b] rounded-xl border border-[#232426] p-5">
@@ -909,7 +912,7 @@ export function EcnSection({
                 ({kpis.sinExitoCount}/{kpis.total})
               </span>
             </div>
-            <p className="text-xs text-[#9A9DA3] mt-1.5">ECNs con cumplimiento insuficiente (≤50% de instrumentos)</p>
+            <p className="text-xs text-[#9A9DA3] mt-1.5">Cumplimiento insuficiente (&lt;50% de instrumentos)</p>
           </div>
         </div>
 
@@ -921,7 +924,7 @@ export function EcnSection({
                 Cumplimiento de Éxito por Periodo
               </h3>
               <p className="text-xs sm:text-sm text-[#9A9DA3] mt-0.5">
-                Distribución de ECNs por período y brecha respecto a la meta del {goalPct}%
+                Distribución de Lotes por periodo y brecha respecto a la meta del {goalPct}%
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
@@ -971,13 +974,14 @@ export function EcnSection({
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-white/[0.05]">
               <div>
                 <h3 className="font-display text-base sm:text-lg font-medium text-[#e5e2e3]">
-                  Lead Time (Días) vs. Días de Retraso
+                  Periodo Vs Días de Retraso
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono">
                 <span className="text-[#50d8e9]">● Éxito Total</span>
+                <span className="text-[#f4b412]">● Éxito Parcial</span>
                 <span className="text-[#fb7185]">● Retraso</span>
-                <span className="text-[#ffb689]">--- Meta</span>
+                <span className="text-[#bec2ff]">--- Tendencia</span>
               </div>
             </div>
             <div className="relative h-[360px] w-full mt-4">
@@ -997,7 +1001,7 @@ export function EcnSection({
             }`}
           >
             <h3 className="font-display text-base font-medium text-[#e5e2e3]">
-              Validación Individual de Instrumentos por ECN
+              Validación individual de instrumentos por lote
             </h3>
             <span className="p-1.5 rounded-md border border-[#232426] bg-[#070708] text-[#9A9DA3]">
               <ChevronDown

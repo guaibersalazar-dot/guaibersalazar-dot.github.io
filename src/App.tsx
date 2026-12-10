@@ -78,7 +78,6 @@ export default function App() {
     () => initialBd3Cache?.sourceLabel ?? 'Datos Base ECN'
   );
   const [ecnGoalPct, setEcnGoalPct] = useState<number>(95);
-  const [ecnLeadTimeGoal, setEcnLeadTimeGoal] = useState<number>(5);
 
   // Module 3: Torque SPC state
   const [torqueRows, setTorqueRows] = useState<TorqueRow[]>(
@@ -366,9 +365,7 @@ export default function App() {
           rawEcns={ecnRowsForMetrics}
           sourceLabel={ecnSource}
           goalPct={ecnGoalPct}
-          leadTimeGoalDays={ecnLeadTimeGoal}
           onGoalPctChange={setEcnGoalPct}
-          onLeadTimeGoalChange={setEcnLeadTimeGoal}
           resetVersion={resetVersion}
         />
 
