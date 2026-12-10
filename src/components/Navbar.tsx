@@ -34,12 +34,12 @@ export function Navbar({ activeSection, onNavigate }: NavbarProps) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
             onNavigate('resumen');
           }}
-          className="flex items-center gap-2.5 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#bec2ff] rounded"
+          className="flex items-center gap-0.5 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#bec2ff] rounded"
         >
-          <span className="w-8 h-8 rounded-full border border-[#9A9DA3] group-hover:border-[#e5e2e3] transition-colors flex items-center justify-center text-[#e5e2e3] font-display text-[17px] font-bold">
+          <span className="w-7 h-7 rounded-full border border-[#9A9DA3] group-hover:border-[#e5e2e3] transition-colors flex items-center justify-center text-[#e5e2e3] font-display text-[18px] leading-none font-bold">
             P
           </span>
-          <span className="font-display text-[22px] font-bold tracking-tight text-[#e5e2e3] whitespace-nowrap shrink-0">
+          <span className="font-display text-[22px] leading-none font-bold tracking-tight text-[#e5e2e3] whitespace-nowrap shrink-0">
             rologin
           </span>
         </a>
